@@ -66,7 +66,7 @@
     const { motion, AnimatePresence } = window.Motion;
 
     // =========================================================================
-    // 1. DATA: 14 ESSENTIAL MCU TITLES, FACTIONS, POST-CREDITS & LORE QUIZ
+    // 1. DATA: 14 ESSENTIAL MCU TITLES, FACTIONS, POST-CREDITS & QUIZ
     // =========================================================================
     const MCU_TITLES = [
       {
@@ -520,467 +520,118 @@
     ];
 
     // =========================================================================
-    // 2. HYBRID BACKSOUND ENGINE (60s LOOP: LOCAL MP3 / HTTP STREAM + WEB AUDIO)
+    // 2. DEDICATED TBRS.MP3 BACKSOUND ENGINE (AUTO-START + 1-MINUTE LOOP)
     // =========================================================================
     const LOOP_START_SEC = 100; // 01:40
     const LOOP_DURATION_SEC = 60; // 60 seconds exact loop
     const LOOP_END_SEC = LOOP_START_SEC + LOOP_DURATION_SEC;
 
-    class EndgameHybridBacksound {
+    class TBRSBacksoundPlayer {
       constructor() {
-        this.ctx = null;
-        this.masterGain = null;
-        this.dryBus = null;
-        this.wetBus = null;
+        this.audio = null;
         this.isPlaying = false;
         this.isMuted = false;
-        this.volume = 0.65;
+        this.volume = 0.75;
         this.loopDuration = 60.0;
-        this.loopStartCtxTime = 0;
-        this.schedulerTimer = null;
-        this.scheduledUpTo = 0;
-
-        // Optional local MP3 / custom audio file element (e.g. endgame.mp3 or user-selected file)
-        this.htmlAudio = null;
-        this.usingCustomFile = false;
         this.onStateCallback = null;
       }
 
       init(onStateChange) {
         this.onStateCallback = onStateChange;
+        const audio = new Audio('./TBRS.mp3');
+        audio.preload = 'auto';
+        audio.volume = this.volume;
+        audio.muted = false;
 
-        // Automatically detect local "TBRS.mp3", "endgame.mp4", or "endgame.mp3" in the same folder
-        const candidates = ['./TBRS.mp3', './endgame.mp4', './endgame.mp3'];
-        candidates.forEach((srcPath) => {
-          const probeMedia = document.createElement('video');
-          probeMedia.preload = 'auto';
-          probeMedia.playsInline = true;
-          probeMedia.src = srcPath;
-          probeMedia.addEventListener(
-            'loadedmetadata',
-            () => {
-              if (!this.usingCustomFile) {
-                this.attachHtmlAudio(probeMedia, true);
-                this.play();
-              }
-            },
-            { once: true }
-          );
-        });
-      }
-
-      attachHtmlAudio(audioEl, startAt100 = false) {
-        this.stop();
-        this.htmlAudio = audioEl;
-        this.usingCustomFile = true;
-        this.htmlAudio.volume = this.isMuted ? 0 : this.volume;
-
-        const hasFullTrack = !isNaN(audioEl.duration) && audioEl.duration > LOOP_END_SEC;
-        const startOffset = startAt100 && hasFullTrack ? LOOP_START_SEC : 0;
-        const endOffset =
-          startAt100 && hasFullTrack
+        const applyLoopBounds = () => {
+          const hasFullTrack = !isNaN(audio.duration) && audio.duration > LOOP_END_SEC;
+          const startOffset = hasFullTrack ? LOOP_START_SEC : 0;
+          const endOffset = hasFullTrack
             ? LOOP_END_SEC
-            : Math.min(LOOP_DURATION_SEC, audioEl.duration || LOOP_DURATION_SEC);
+            : Math.min(LOOP_DURATION_SEC, audio.duration || LOOP_DURATION_SEC);
 
-        this.htmlAudio.ontimeupdate = () => {
-          if (this.htmlAudio.currentTime >= endOffset - 0.15) {
-            this.htmlAudio.currentTime = startOffset;
+          if (startOffset > 0 && audio.currentTime < startOffset) {
+            audio.currentTime = startOffset;
           }
+
+          audio.ontimeupdate = () => {
+            if (audio.currentTime >= endOffset - 0.15) {
+              audio.currentTime = startOffset;
+            }
+          };
+
+          audio.onended = () => {
+            audio.currentTime = startOffset;
+            audio.play().catch(() => {});
+          };
         };
-        this.htmlAudio.onended = () => {
-          this.htmlAudio.currentTime = startOffset;
-          this.htmlAudio.play().catch(() => {});
-        };
-        if (startOffset > 0) {
-          this.htmlAudio.currentTime = startOffset;
-        }
-      }
 
-      loadUserAudioFile(file) {
-        if (!file) return false;
-        const url = URL.createObjectURL(file);
-        const media = document.createElement('video');
-        media.preload = 'auto';
-        media.playsInline = true;
-        media.src = url;
-        media.onloadedmetadata = () => {
-          this.attachHtmlAudio(media, media.duration > LOOP_END_SEC);
-          this.play();
-        };
-        return true;
-      }
-
-      initWebAudio() {
-        if (this.ctx) return;
-        const AudioCtx = window.AudioContext || window.webkitAudioContext;
-        if (!AudioCtx) return;
-
-        this.ctx = new AudioCtx();
-        this.masterGain = this.ctx.createGain();
-        this.masterGain.gain.setValueAtTime(0.0001, this.ctx.currentTime);
-
-        const reverb = this.ctx.createConvolver();
-        const rate = this.ctx.sampleRate;
-        const length = Math.floor(rate * 2.4);
-        const impulse = this.ctx.createBuffer(2, length, rate);
-        for (let ch = 0; ch < 2; ch++) {
-          const data = impulse.getChannelData(ch);
-          for (let i = 0; i < length; i++) {
-            data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / length, 2.3);
-          }
-        }
-        reverb.buffer = impulse;
-
-        const wetGain = this.ctx.createGain();
-        wetGain.gain.value = 0.32;
-        const dryGain = this.ctx.createGain();
-        dryGain.gain.value = 0.8;
-
-        reverb.connect(wetGain);
-        wetGain.connect(this.masterGain);
-        dryGain.connect(this.masterGain);
-        this.masterGain.connect(this.ctx.destination);
-
-        this.dryBus = dryGain;
-        this.wetBus = reverb;
-      }
-
-      midiToFreq(midi) {
-        return 440 * Math.pow(2, (midi - 69) / 12);
-      }
-
-      playStrings(notes, startTime, duration, peakGain = 0.11) {
-        if (!this.ctx) return;
-        notes.forEach((midi) => {
-          const freq = this.midiToFreq(midi);
-          [-5, 5].forEach((detune) => {
-            const osc = this.ctx.createOscillator();
-            const filter = this.ctx.createBiquadFilter();
-            const env = this.ctx.createGain();
-
-            osc.type = 'sawtooth';
-            osc.frequency.setValueAtTime(freq, startTime);
-            osc.detune.setValueAtTime(detune, startTime);
-
-            filter.type = 'lowpass';
-            filter.frequency.setValueAtTime(950, startTime);
-            filter.frequency.linearRampToValueAtTime(1650, startTime + duration * 0.45);
-            filter.frequency.linearRampToValueAtTime(880, startTime + duration);
-
-            env.gain.setValueAtTime(0.0001, startTime);
-            env.gain.linearRampToValueAtTime(peakGain * 0.5, startTime + Math.min(0.45, duration * 0.3));
-            env.gain.setValueAtTime(peakGain * 0.45, startTime + duration * 0.75);
-            env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.15);
-
-            osc.connect(filter);
-            filter.connect(env);
-            env.connect(this.dryBus);
-            env.connect(this.wetBus);
-
-            osc.start(startTime);
-            osc.stop(startTime + duration + 0.2);
-          });
+        audio.addEventListener('loadedmetadata', applyLoopBounds);
+        audio.addEventListener('play', () => {
+          this.isPlaying = true;
+          if (this.onStateCallback) this.onStateCallback(true);
         });
-      }
-
-      playBrass(midi, startTime, duration, peakGain = 0.22) {
-        if (!this.ctx) return;
-        const freq = this.midiToFreq(midi);
-        const osc1 = this.ctx.createOscillator();
-        const osc2 = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const env = this.ctx.createGain();
-
-        osc1.type = 'sawtooth';
-        osc2.type = 'triangle';
-        osc1.frequency.setValueAtTime(freq, startTime);
-        osc2.frequency.setValueAtTime(freq, startTime);
-        osc2.detune.setValueAtTime(4, startTime);
-
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(650, startTime);
-        filter.frequency.exponentialRampToValueAtTime(2400, startTime + 0.16);
-        filter.frequency.exponentialRampToValueAtTime(1350, startTime + duration);
-
-        env.gain.setValueAtTime(0.0001, startTime);
-        env.gain.linearRampToValueAtTime(peakGain, startTime + 0.11);
-        env.gain.setValueAtTime(peakGain * 0.85, startTime + duration * 0.78);
-        env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration + 0.18);
-
-        osc1.connect(filter);
-        osc2.connect(filter);
-        filter.connect(env);
-        env.connect(this.dryBus);
-        env.connect(this.wetBus);
-
-        osc1.start(startTime);
-        osc2.start(startTime);
-        osc1.stop(startTime + duration + 0.22);
-        osc2.stop(startTime + duration + 0.22);
-      }
-
-      playOstinatoNote(midi, startTime, duration = 0.24, gainVal = 0.08) {
-        if (!this.ctx) return;
-        const osc = this.ctx.createOscillator();
-        const filter = this.ctx.createBiquadFilter();
-        const env = this.ctx.createGain();
-
-        osc.type = 'triangle';
-        osc.frequency.setValueAtTime(this.midiToFreq(midi), startTime);
-
-        filter.type = 'lowpass';
-        filter.frequency.setValueAtTime(1900, startTime);
-
-        env.gain.setValueAtTime(0.0001, startTime);
-        env.gain.linearRampToValueAtTime(gainVal, startTime + 0.02);
-        env.gain.exponentialRampToValueAtTime(0.0001, startTime + duration);
-
-        osc.connect(filter);
-        filter.connect(env);
-        env.connect(this.dryBus);
-        env.connect(this.wetBus);
-
-        osc.start(startTime);
-        osc.stop(startTime + duration + 0.05);
-      }
-
-      playTimpani(midi, startTime, gainVal = 0.28) {
-        if (!this.ctx) return;
-        const freq = this.midiToFreq(midi);
-        const osc = this.ctx.createOscillator();
-        const env = this.ctx.createGain();
-
-        osc.type = 'sine';
-        osc.frequency.setValueAtTime(freq * 1.28, startTime);
-        osc.frequency.exponentialRampToValueAtTime(freq, startTime + 0.09);
-
-        env.gain.setValueAtTime(0.0001, startTime);
-        env.gain.linearRampToValueAtTime(gainVal, startTime + 0.015);
-        env.gain.exponentialRampToValueAtTime(0.0001, startTime + 1.15);
-
-        osc.connect(env);
-        env.connect(this.dryBus);
-        env.connect(this.wetBus);
-
-        osc.start(startTime);
-        osc.stop(startTime + 1.2);
-      }
-
-      scheduleOneMinuteCycle(cycleStartTime) {
-        const chordProgression = [
-          { notes: [50, 57, 62, 65], bass: 38, intensity: 0.09 },
-          { notes: [50, 57, 62, 65], bass: 38, intensity: 0.1 },
-          { notes: [46, 53, 58, 62], bass: 34, intensity: 0.1 },
-          { notes: [46, 53, 58, 62], bass: 34, intensity: 0.11 },
-          { notes: [43, 50, 55, 58], bass: 31, intensity: 0.11 },
-          { notes: [43, 50, 55, 58], bass: 31, intensity: 0.12 },
-          { notes: [45, 52, 57, 61], bass: 33, intensity: 0.12 },
-          { notes: [45, 52, 57, 61], bass: 33, intensity: 0.13 },
-          { notes: [50, 57, 62, 65, 69], bass: 38, intensity: 0.14 },
-          { notes: [50, 57, 62, 65, 69], bass: 38, intensity: 0.15 },
-          { notes: [46, 53, 58, 62, 65], bass: 34, intensity: 0.15 },
-          { notes: [46, 53, 58, 62, 65], bass: 34, intensity: 0.16 },
-          { notes: [48, 55, 60, 64, 67], bass: 36, intensity: 0.16 },
-          { notes: [48, 55, 60, 64, 67], bass: 36, intensity: 0.17 },
-          { notes: [45, 52, 57, 61, 64], bass: 33, intensity: 0.17 },
-          { notes: [45, 52, 57, 61, 64], bass: 33, intensity: 0.18 },
-          { notes: [50, 57, 62, 65, 74], bass: 38, intensity: 0.19 },
-          { notes: [50, 57, 62, 65, 74], bass: 38, intensity: 0.19 },
-          { notes: [46, 53, 58, 62, 70], bass: 34, intensity: 0.19 },
-          { notes: [46, 53, 58, 62, 70], bass: 34, intensity: 0.19 },
-          { notes: [53, 60, 65, 69, 77], bass: 41, intensity: 0.2 },
-          { notes: [53, 60, 65, 69, 77], bass: 41, intensity: 0.2 },
-          { notes: [48, 55, 60, 64, 72], bass: 36, intensity: 0.2 },
-          { notes: [45, 52, 57, 61, 69], bass: 33, intensity: 0.2 },
-          { notes: [50, 57, 62, 65, 69], bass: 38, intensity: 0.17 },
-          { notes: [46, 53, 58, 62, 65], bass: 34, intensity: 0.15 },
-          { notes: [43, 50, 55, 58, 62], bass: 31, intensity: 0.14 },
-          { notes: [48, 55, 60, 64, 67], bass: 36, intensity: 0.12 },
-          { notes: [45, 52, 57, 61], bass: 33, intensity: 0.11 },
-          { notes: [50, 57, 62, 65], bass: 38, intensity: 0.09 },
-        ];
-
-        chordProgression.forEach((bar, barIdx) => {
-          const t = cycleStartTime + barIdx * 2.0;
-          this.playStrings(bar.notes, t, 2.05, bar.intensity);
-
-          const ostinatoPattern = [
-            bar.notes[0] + 12,
-            bar.notes[1] + 12,
-            bar.notes[2] + 12,
-            bar.notes[1] + 12,
-            bar.notes[0] + 12,
-            bar.notes[2] + 12,
-            bar.notes[3] ? bar.notes[3] + 12 : bar.notes[1] + 12,
-            bar.notes[1] + 12,
-          ];
-          ostinatoPattern.forEach((midi, step) => {
-            const gainScale = barIdx >= 8 && barIdx <= 25 ? 0.09 : 0.05;
-            this.playOstinatoNote(midi, t + step * 0.25, 0.22, gainScale);
-          });
-
-          if (barIdx >= 8 && barIdx % 2 === 0) {
-            this.playTimpani(bar.bass, t, barIdx >= 16 && barIdx <= 24 ? 0.32 : 0.2);
-          }
-          if (barIdx >= 16 && barIdx <= 23) {
-            this.playTimpani(bar.bass, t + 1.5, 0.22);
-          }
+        audio.addEventListener('pause', () => {
+          this.isPlaying = false;
+          if (this.onStateCallback) this.onStateCallback(false);
         });
 
-        const hornNotes = [
-          { midi: 62, offset: 0.5, dur: 1.4, gain: 0.18 },
-          { midi: 62, offset: 2.0, dur: 0.45, gain: 0.17 },
-          { midi: 69, offset: 2.5, dur: 1.8, gain: 0.22 },
-          { midi: 67, offset: 4.5, dur: 0.9, gain: 0.19 },
-          { midi: 65, offset: 5.5, dur: 0.9, gain: 0.19 },
-          { midi: 64, offset: 6.5, dur: 1.8, gain: 0.2 },
-          { midi: 62, offset: 16.0, dur: 1.4, gain: 0.19 },
-          { midi: 62, offset: 17.5, dur: 0.45, gain: 0.18 },
-          { midi: 69, offset: 18.0, dur: 1.8, gain: 0.23 },
-          { midi: 67, offset: 20.0, dur: 0.9, gain: 0.2 },
-          { midi: 65, offset: 21.0, dur: 0.9, gain: 0.2 },
-          { midi: 64, offset: 22.0, dur: 1.8, gain: 0.21 },
-          { midi: 62, offset: 24.0, dur: 1.4, gain: 0.19 },
-          { midi: 62, offset: 25.5, dur: 0.45, gain: 0.18 },
-          { midi: 69, offset: 26.0, dur: 1.8, gain: 0.24 },
-          { midi: 70, offset: 28.0, dur: 0.9, gain: 0.22 },
-          { midi: 69, offset: 29.0, dur: 0.9, gain: 0.22 },
-          { midi: 65, offset: 30.0, dur: 1.8, gain: 0.23 },
-          { midi: 62, offset: 32.0, dur: 1.4, gain: 0.24 },
-          { midi: 62, offset: 33.5, dur: 0.45, gain: 0.23 },
-          { midi: 74, offset: 34.0, dur: 1.9, gain: 0.28 },
-          { midi: 72, offset: 36.0, dur: 0.9, gain: 0.25 },
-          { midi: 70, offset: 37.0, dur: 0.9, gain: 0.25 },
-          { midi: 69, offset: 38.0, dur: 1.9, gain: 0.26 },
-          { midi: 65, offset: 40.0, dur: 1.4, gain: 0.24 },
-          { midi: 67, offset: 41.5, dur: 0.45, gain: 0.23 },
-          { midi: 69, offset: 42.0, dur: 1.9, gain: 0.27 },
-          { midi: 72, offset: 44.0, dur: 1.4, gain: 0.26 },
-          { midi: 74, offset: 46.0, dur: 2.2, gain: 0.28 },
-          { midi: 69, offset: 48.5, dur: 2.4, gain: 0.21 },
-        ];
-
-        hornNotes.forEach((n) => {
-          this.playBrass(n.midi, cycleStartTime + n.offset, n.dur, n.gain);
-        });
+        this.audio = audio;
       }
 
       async play() {
-        if (this.usingCustomFile && this.htmlAudio) {
-          try {
-            this.htmlAudio.muted = this.isMuted;
-            this.htmlAudio.volume = this.isMuted ? 0 : this.volume;
-            await this.htmlAudio.play();
-            this.isPlaying = true;
-            if (this.onStateCallback) this.onStateCallback(true);
-            return true;
-          } catch {
-            return false;
+        if (!this.audio) return false;
+        try {
+          this.audio.muted = this.isMuted;
+          this.audio.volume = this.isMuted ? 0 : this.volume;
+          const hasFullTrack = !isNaN(this.audio.duration) && this.audio.duration > LOOP_END_SEC;
+          if (hasFullTrack && (this.audio.currentTime < LOOP_START_SEC || this.audio.currentTime >= LOOP_END_SEC)) {
+            this.audio.currentTime = LOOP_START_SEC;
           }
+          await this.audio.play();
+          this.isPlaying = true;
+          if (this.onStateCallback) this.onStateCallback(true);
+          return true;
+        } catch {
+          return false;
         }
-
-        this.initWebAudio();
-        if (!this.ctx) return false;
-
-        if (this.ctx.state === 'suspended') {
-          try {
-            await this.ctx.resume();
-          } catch {
-            return false;
-          }
-        }
-
-        if (this.ctx.state !== 'running') return false;
-        if (this.isPlaying) return true;
-
-        this.isPlaying = true;
-        const now = this.ctx.currentTime;
-        this.loopStartCtxTime = now;
-
-        const targetVol = this.isMuted ? 0.0001 : this.volume;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(0.0001, now);
-        this.masterGain.gain.linearRampToValueAtTime(targetVol, now + 0.9);
-
-        this.scheduleOneMinuteCycle(now);
-        this.scheduledUpTo = now + this.loopDuration;
-
-        this.schedulerTimer = setInterval(() => {
-          if (!this.isPlaying || !this.ctx) return;
-          const current = this.ctx.currentTime;
-          if (this.scheduledUpTo - current < 4.0) {
-            this.scheduleOneMinuteCycle(this.scheduledUpTo);
-            this.scheduledUpTo += this.loopDuration;
-          }
-        }, 500);
-
-        if (this.onStateCallback) this.onStateCallback(true);
-        return true;
       }
 
       pause() {
-        if (this.usingCustomFile && this.htmlAudio) {
-          this.htmlAudio.pause();
-          this.isPlaying = false;
-          if (this.onStateCallback) this.onStateCallback(false);
-          return;
-        }
-        if (!this.ctx || !this.isPlaying) return;
+        if (!this.audio) return;
+        this.audio.pause();
         this.isPlaying = false;
-        clearInterval(this.schedulerTimer);
-        const now = this.ctx.currentTime;
-        this.masterGain.gain.cancelScheduledValues(now);
-        this.masterGain.gain.setValueAtTime(this.masterGain.gain.value, now);
-        this.masterGain.gain.linearRampToValueAtTime(0.0001, now + 0.35);
         if (this.onStateCallback) this.onStateCallback(false);
-      }
-
-      stop() {
-        this.pause();
       }
 
       setVolume(val) {
         this.volume = Math.max(0, Math.min(1, val));
-        if (this.usingCustomFile && this.htmlAudio && !this.isMuted) {
-          this.htmlAudio.volume = this.volume;
-        }
-        if (this.ctx && this.masterGain && this.isPlaying && !this.isMuted) {
-          this.masterGain.gain.setTargetAtTime(this.volume, this.ctx.currentTime, 0.06);
+        if (this.audio && !this.isMuted) {
+          this.audio.volume = this.volume;
         }
       }
 
       setMuted(muted) {
         this.isMuted = muted;
-        if (this.usingCustomFile && this.htmlAudio) {
-          this.htmlAudio.muted = muted;
-          this.htmlAudio.volume = muted ? 0 : this.volume;
-        }
-        if (this.ctx && this.masterGain && this.isPlaying) {
-          const target = muted ? 0.0001 : this.volume;
-          this.masterGain.gain.setTargetAtTime(target, this.ctx.currentTime, 0.06);
+        if (this.audio) {
+          this.audio.muted = muted;
+          this.audio.volume = muted ? 0 : this.volume;
         }
       }
 
       getLoopElapsedSeconds() {
-        if (!this.isPlaying) return 0;
-        if (this.usingCustomFile && this.htmlAudio) {
-          const start =
-            !isNaN(this.htmlAudio.duration) && this.htmlAudio.duration > LOOP_END_SEC
-              ? LOOP_START_SEC
-              : 0;
-          return Math.max(0, (this.htmlAudio.currentTime - start) % this.loopDuration);
-        }
-        if (!this.ctx) return 0;
-        return Math.max(0, (this.ctx.currentTime - this.loopStartCtxTime) % this.loopDuration);
+        if (!this.audio || !this.isPlaying) return 0;
+        const start =
+          !isNaN(this.audio.duration) && this.audio.duration > LOOP_END_SEC
+            ? LOOP_START_SEC
+            : 0;
+        return Math.max(0, (this.audio.currentTime - start) % this.loopDuration);
       }
 
       destroy() {
-        clearInterval(this.schedulerTimer);
-        if (this.htmlAudio) {
-          this.htmlAudio.pause();
-        }
-        if (this.ctx && this.ctx.state !== 'closed') {
-          this.ctx.close().catch(() => {});
+        if (this.audio) {
+          this.audio.pause();
+          this.audio.src = '';
         }
       }
     }
@@ -988,40 +639,77 @@
     // =========================================================================
     // 3. SPLASH / START SCREEN ("TBR ROAD TO DOOMSDAY") — 60 FPS GPU TRANSITIONS
     // =========================================================================
-    function StartSplashScreen({ onEnter, isMusicPlaying, onToggleMusic }) {
+    function StartSplashScreen({ onEnter }) {
+      const [isZoomingIn, setIsZoomingIn] = useState(false);
+
+      const triggerZoomTransition = () => {
+        if (isZoomingIn) return;
+        setIsZoomingIn(true);
+        setTimeout(() => {
+          onEnter();
+        }, 520);
+      };
+
       return (
         <motion.div
           key="tbr-splash"
           initial={{ opacity: 0 }}
-          animate={{ opacity: 1 }}
-          exit={{ opacity: 0, scale: 1.03 }}
-          transition={{ duration: 0.45, ease: [0.22, 1, 0.36, 1] }}
+          animate={
+            isZoomingIn
+              ? { opacity: 0, scale: 1.45 }
+              : { opacity: 1, scale: 1 }
+          }
+          exit={{ opacity: 0, scale: 1.5 }}
+          transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
           className="gpu-60fps fixed inset-0 z-50 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#070B11]"
         >
+          {/* Ambient Emerald Aura Glow */}
           <motion.div
-            animate={{ scale: [1, 1.12, 1], opacity: [0.35, 0.52, 0.35] }}
-            transition={{ duration: 7, repeat: Infinity, ease: 'easeInOut' }}
-            className="gpu-60fps absolute w-[540px] h-[540px] rounded-full bg-emerald-500/20 blur-3xl pointer-events-none"
+            animate={
+              isZoomingIn
+                ? { scale: 3.4, opacity: 0.9 }
+                : { scale: [1, 1.12, 1], opacity: [0.35, 0.55, 0.35] }
+            }
+            transition={
+              isZoomingIn
+                ? { duration: 0.65, ease: [0.16, 1, 0.3, 1] }
+                : { duration: 7, repeat: Infinity, ease: 'easeInOut' }
+            }
+            className="gpu-60fps absolute w-[540px] h-[540px] rounded-full bg-emerald-500/25 blur-3xl pointer-events-none"
           />
+
+          {/* Expanding Green Aura Shockwave Burst on Click */}
+          <AnimatePresence>
+            {isZoomingIn && (
+              <motion.div
+                initial={{ scale: 0.25, opacity: 0.95 }}
+                animate={{ scale: 4.5, opacity: 0 }}
+                exit={{ opacity: 0 }}
+                transition={{ duration: 0.65, ease: [0.16, 1, 0.3, 1] }}
+                className="gpu-60fps absolute w-72 h-72 rounded-full border-4 border-emerald-400 bg-radial from-emerald-400/45 via-emerald-500/20 to-transparent shadow-[0_0_120px_rgba(16,185,129,0.9)] pointer-events-none z-20"
+              />
+            )}
+          </AnimatePresence>
 
           <motion.div
             initial={{ y: 24, opacity: 0, scale: 0.96 }}
-            animate={{ y: 0, opacity: 1, scale: 1 }}
+            animate={
+              isZoomingIn
+                ? { scale: 1.28, opacity: 0 }
+                : { y: 0, opacity: 1, scale: 1 }
+            }
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
             className="gpu-60fps relative z-10 w-full max-w-xl rounded-[32px] bg-white/[0.06] backdrop-blur-2xl border border-white/15 p-8 sm:p-12 text-center shadow-[0_32px_90px_-15px_rgba(0,0,0,0.85)]"
           >
-            <div className="inline-flex items-center gap-2 px-3.5 py-1.5 rounded-full bg-black/45 border border-white/15 text-[11px] font-mono text-emerald-300 mb-7">
-              <span
-                className={`w-2 h-2 rounded-full ${
-                  isMusicPlaying ? 'bg-emerald-400 animate-ping' : 'bg-amber-400'
-                }`}
-              />
-              <span>
-                {isMusicPlaying
-                  ? 'ENDGAME ORCHESTRA AKTIF • LOOP 1 MENIT (60 FPS)'
-                  : 'ENDGAME ORCHESTRA SIAP • LOOP 1 MENIT (60 FPS)'}
-              </span>
-            </div>
+            {/* Event Title Badge */}
+            <motion.div
+              initial={{ opacity: 0, y: -10 }}
+              animate={{ opacity: 1, y: 0 }}
+              transition={{ delay: 0.1, duration: 0.5 }}
+              className="inline-flex items-center gap-2 px-4 py-1.5 rounded-full bg-emerald-500/15 border border-emerald-400/35 text-xs sm:text-sm font-bold tracking-wide text-emerald-300 mb-7 shadow-[0_0_24px_rgba(16,185,129,0.2)]"
+            >
+              <span>Acara Nobar Transaction Banking Retail</span>
+            </motion.div>
 
             {/* Animated TBR Portal Logo */}
             <div className="relative w-36 h-36 mx-auto mb-7 flex items-center justify-center">
@@ -1107,24 +795,15 @@
               initial={{ opacity: 0, y: 12 }}
               animate={{ opacity: 1, y: 0 }}
               transition={{ delay: 0.4, duration: 0.5 }}
-              className="flex flex-wrap items-center justify-center gap-3"
+              className="flex items-center justify-center"
             >
               <motion.button
-                whileHover={{ scale: 1.04 }}
-                whileTap={{ scale: 0.96 }}
-                onClick={onEnter}
-                className="gpu-60fps px-7 py-3.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2 shadow-xl cursor-pointer"
+                whileHover={{ scale: 1.05, boxShadow: '0 0 36px rgba(16,185,129,0.6)' }}
+                whileTap={{ scale: 0.95 }}
+                onClick={triggerZoomTransition}
+                className="gpu-60fps px-8 py-3.5 rounded-full bg-gradient-to-r from-emerald-400 to-teal-300 text-slate-950 font-extrabold text-sm tracking-wide flex items-center justify-center gap-2.5 shadow-xl cursor-pointer"
               >
                 <span>▶ Mulai Perjalanan</span>
-              </motion.button>
-
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={onToggleMusic}
-                className="gpu-60fps px-5 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold cursor-pointer"
-              >
-                {isMusicPlaying ? '⏸ Jeda Musik' : '🔊 Tes Musik'}
               </motion.button>
             </motion.div>
           </motion.div>
@@ -1133,27 +812,30 @@
     }
 
     // =========================================================================
-    // 4. 60 FPS GPU-ACCELERATED POSTER CARD
+    // 4. 60 FPS ANIMATED POSTER CARD COMPONENT
     // =========================================================================
     const PosterCard = React.forwardRef(function PosterCard(
       { item, index, posterUrl, isWatched, onToggleWatch, onSelect },
       ref
     ) {
-      const floatDelay = (index % 6) * 0.25;
+      const floatDelay = (index % 6) * 0.35;
 
       return (
         <motion.article
           ref={ref}
           layout="position"
-          initial={{ opacity: 0, y: 18, scale: 0.95 }}
-          animate={{ opacity: 1, y: [0, -5, 0], scale: 1 }}
+          initial={{ opacity: 0, y: 20, scale: 0.95 }}
+          animate={{
+            opacity: 1,
+            y: [0, -4, 0],
+            scale: 1,
+          }}
           exit={{ opacity: 0, scale: 0.92, transition: { duration: 0.18 } }}
           transition={{
-            opacity: { duration: 0.32, delay: Math.min(index * 0.03, 0.3) },
-            scale: { duration: 0.32, delay: Math.min(index * 0.03, 0.3) },
-            layout: { type: 'spring', stiffness: 420, damping: 32 },
+            opacity: { duration: 0.35, delay: Math.min(index * 0.035, 0.35) },
+            scale: { duration: 0.35, delay: Math.min(index * 0.035, 0.35) },
             y: {
-              duration: 3.6 + (index % 3) * 0.4,
+              duration: 4.2 + (index % 3) * 0.6,
               repeat: Infinity,
               repeatType: 'mirror',
               ease: 'easeInOut',
@@ -1161,16 +843,16 @@
             },
           }}
           whileHover={{
-            y: -10,
-            scale: 1.04,
-            transition: { type: 'spring', stiffness: 440, damping: 24 },
+            y: -9,
+            scale: 1.03,
+            transition: { type: 'spring', stiffness: 360, damping: 24 },
           }}
           whileTap={{ scale: 0.97 }}
           onClick={() => onSelect(item)}
           className="gpu-60fps group cursor-pointer flex flex-col select-none"
         >
-          <div className="relative aspect-[2/3] rounded-[18px] overflow-hidden bg-slate-900 border border-white/15 group-hover:border-emerald-300/60 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.65)] group-hover:shadow-[0_22px_42px_-10px_rgba(16,185,129,0.28)] transition-colors duration-200 mb-2.5">
-            {/* Fallback Vector Card */}
+          <div className="relative aspect-[2/3] rounded-[18px] overflow-hidden bg-slate-900 border border-white/15 group-hover:border-emerald-300/60 shadow-[0_14px_30px_-10px_rgba(0,0,0,0.65)] group-hover:shadow-[0_22px_42px_-10px_rgba(16,185,129,0.28)] transition-colors duration-300 mb-2.5">
+            {/* Vector Fallback Layer */}
             <div
               className="absolute inset-0 flex flex-col justify-between p-3.5"
               style={{
@@ -1183,7 +865,7 @@
               </div>
               <div className="my-auto text-center">
                 <div
-                  className="w-14 h-14 mx-auto rounded-full border-2 flex items-center justify-center font-extrabold text-lg text-white shadow-inner"
+                  className="w-14 h-14 mx-auto rounded-full border-2 flex items-center justify-center font-extrabold text-lg text-white"
                   style={{ borderColor: item.palette[2] }}
                 >
                   #{String(item.order).padStart(2, '0')}
@@ -1202,6 +884,7 @@
               </div>
             </div>
 
+            {/* Official Poster Photo */}
             {posterUrl && (
               <img
                 src={posterUrl}
@@ -1211,11 +894,16 @@
                 onError={(e) => {
                   e.currentTarget.style.display = 'none';
                 }}
-                className="gpu-60fps relative z-[1] w-full h-full object-cover object-center transition-transform duration-300 ease-out group-hover:scale-110"
+                className="gpu-60fps relative z-[1] w-full h-full object-cover object-center transition-transform duration-500 ease-out group-hover:scale-110"
               />
             )}
 
-            <div className="pointer-events-none absolute inset-0 z-[2] opacity-0 group-hover:opacity-100 bg-gradient-to-tr from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-transform duration-500 ease-out" />
+            {/* Hover Light Sheen */}
+            <div
+              aria-hidden="true"
+              className="pointer-events-none absolute inset-0 z-[2] opacity-0 group-hover:opacity-100 bg-gradient-to-tr from-transparent via-white/20 to-transparent -translate-x-full group-hover:translate-x-full transition-all duration-700 ease-out"
+            />
+
             <div className="absolute inset-x-0 bottom-0 h-1/3 bg-gradient-to-t from-black/80 via-black/25 to-transparent z-[2] pointer-events-none" />
 
             <div className="absolute top-2.5 left-2.5 z-[3]">
@@ -1230,22 +918,20 @@
               </span>
             </div>
 
-            <motion.button
-              whileHover={{ scale: 1.15 }}
-              whileTap={{ scale: 0.88 }}
+            <button
               onClick={(e) => {
                 e.stopPropagation();
                 onToggleWatch(item.id);
               }}
               aria-label={`Tandai ${item.title} sudah ditonton`}
-              className={`absolute top-2.5 right-2.5 z-[3] w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-md shadow transition-colors text-xs font-bold ${
+              className={`absolute top-2.5 right-2.5 z-[3] w-7 h-7 rounded-full flex items-center justify-center backdrop-blur-md shadow text-xs font-bold transition-transform hover:scale-110 active:scale-90 ${
                 isWatched
                   ? 'bg-emerald-400 text-slate-950'
                   : 'bg-black/65 text-white hover:bg-white hover:text-slate-950 border border-white/20'
               }`}
             >
               ✓
-            </motion.button>
+            </button>
 
             <span className="absolute bottom-2 left-2.5 z-[3] font-mono text-[10px] font-bold tracking-wider px-2 py-0.5 rounded-md bg-black/65 text-white/95 backdrop-blur-sm border border-white/10">
               #{String(item.order).padStart(2, '0')}
@@ -1300,37 +986,30 @@
 
       const [selectedItem, setSelectedItem] = useState(null);
       const [toastMsg, setToastMsg] = useState('');
-
       const [quizIndex, setQuizIndex] = useState(0);
       const [quizScore, setQuizScore] = useState(0);
       const [quizSelected, setQuizSelected] = useState(null);
 
+      // TBRS.mp3 Backsound State
       const audioEngineRef = useRef(null);
       const [isMusicPlaying, setIsMusicPlaying] = useState(false);
       const [isMuted, setIsMuted] = useState(false);
-      const [volume, setVolume] = useState(0.65);
+      const [volume, setVolume] = useState(0.75);
       const [loopElapsed, setLoopElapsed] = useState(0);
 
       useEffect(() => {
-        const engine = new EndgameHybridBacksound();
+        const engine = new TBRSBacksoundPlayer();
+        engine.init((playing) => {
+          setIsMusicPlaying(playing);
+        });
         audioEngineRef.current = engine;
 
-        engine.init((playingState) => {
-          setIsMusicPlaying(playingState);
-        });
+        engine.play();
 
-        // Try immediate autoplay on load
-        engine.play().then((ok) => {
-          if (ok) setIsMusicPlaying(true);
-        });
-
-        // Guarantee playback starts on very first click/tap/keypress anywhere
         const unlockOnGesture = async () => {
           if (!engine.isPlaying) {
             const started = await engine.play();
             if (started) {
-              setIsMusicPlaying(true);
-              setIsMuted(false);
               window.removeEventListener('pointerdown', unlockOnGesture);
               window.removeEventListener('keydown', unlockOnGesture);
             }
@@ -1381,7 +1060,7 @@
                   updates[item.id] = rawUrl.replace(/\/(\d+)px-/, '/500px-');
                 }
               } catch {
-                // Keep vector fallback silently
+                // Keep vector fallback
               }
             })
           );
@@ -1391,9 +1070,7 @@
               const merged = { ...prev, ...updates };
               try {
                 localStorage.setItem('tbr_doomsday_posters_v1', JSON.stringify(merged));
-              } catch {
-                // ignore quota errors
-              }
+              } catch {}
               return merged;
             });
           }
@@ -1404,13 +1081,10 @@
         };
       }, [posterMap]);
 
-      // Persist Watched Set
       useEffect(() => {
         try {
           localStorage.setItem('tbr_doomsday_watched_v1', JSON.stringify([...watchedIds]));
-        } catch {
-          // ignore
-        }
+        } catch {}
       }, [watchedIds]);
 
       const showToast = useCallback((msg) => {
@@ -1425,13 +1099,8 @@
         if (!engine) return;
         if (isMusicPlaying) {
           engine.pause();
-          setIsMusicPlaying(false);
         } else {
-          const ok = await engine.play();
-          if (ok) {
-            setIsMusicPlaying(true);
-            showToast('Memutar Endgame Backsound (Loop 1 Menit)');
-          }
+          await engine.play();
         }
       };
 
@@ -1459,11 +1128,7 @@
         setHasEntered(true);
         const engine = audioEngineRef.current;
         if (engine && !engine.isPlaying) {
-          const started = await engine.play();
-          if (started) {
-            setIsMusicPlaying(true);
-            setIsMuted(false);
-          }
+          await engine.play();
         }
       };
 
@@ -1499,7 +1164,6 @@
           } else if (activeCategory !== 'all') {
             if (!item.tags.includes(activeCategory)) return false;
           }
-
           if (q) {
             const hay = `${item.title} ${item.summary} ${item.connection} ${item.year}`.toLowerCase();
             if (!hay.includes(q)) return false;
@@ -1519,24 +1183,28 @@
       };
 
       return (
-        <div className="min-h-screen py-4 px-3 sm:py-7 sm:px-6 lg:px-10 flex flex-col items-center relative overflow-x-hidden text-slate-50">
-          <div className="fixed -top-24 left-8 w-[520px] h-[520px] rounded-full bg-sky-500/15 blur-3xl pointer-events-none" />
-          <div className="fixed -bottom-24 right-8 w-[480px] h-[480px] rounded-full bg-emerald-500/15 blur-3xl pointer-events-none" />
+        <div className="min-h-screen py-4 px-3 sm:py-7 sm:px-6 lg:px-10 flex flex-col items-center relative overflow-x-hidden">
+          <div
+            aria-hidden="true"
+            className="fixed -top-24 left-8 w-[520px] h-[520px] rounded-full bg-sky-500/15 blur-3xl pointer-events-none"
+          />
+          <div
+            aria-hidden="true"
+            className="fixed -bottom-24 right-8 w-[480px] h-[480px] rounded-full bg-emerald-500/15 blur-3xl pointer-events-none"
+          />
 
           <AnimatePresence>
             {!hasEntered && (
               <StartSplashScreen
                 onEnter={handleEnterDashboard}
-                isMusicPlaying={isMusicPlaying}
-                onToggleMusic={handleToggleMusic}
               />
             )}
           </AnimatePresence>
 
           <motion.div
-            initial={{ opacity: 0, y: 18 }}
-            animate={{ opacity: hasEntered ? 1 : 0.35, y: hasEntered ? 0 : 12 }}
-            transition={{ duration: 0.5, ease: [0.22, 1, 0.36, 1] }}
+            initial={{ opacity: 0, scale: 0.94 }}
+            animate={{ opacity: hasEntered ? 1 : 0.25, scale: hasEntered ? 1 : 0.94 }}
+            transition={{ duration: 0.6, ease: [0.22, 1, 0.36, 1] }}
             className="gpu-60fps relative z-10 w-full max-w-[1320px] rounded-[28px] sm:rounded-[34px] p-4 sm:p-7 lg:p-9 border border-white/15 shadow-[0_32px_80px_-16px_rgba(3,7,12,0.75)] backdrop-blur-2xl"
             style={{
               background:
@@ -1621,7 +1289,7 @@
 
                   <div className="hidden sm:flex flex-col min-w-[96px]">
                     <span className="text-[10px] font-bold text-white truncate max-w-[110px]">
-                      Endgame Theme
+                      TBRS Sound
                     </span>
                     <span className="text-[9px] font-mono text-emerald-300">
                       {formatSeconds(loopElapsed)} / 01:00
