@@ -799,7 +799,17 @@
             initial={{ opacity: 0, scale: 1.04 }}
             animate={{ opacity: [0.6, 0.64, 0.6], scale: [1, 1.025, 1] }}
             transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute inset-0 h-full w-full object-contain object-center pointer-events-none"
+            className="absolute inset-0 hidden h-full w-full object-contain object-center pointer-events-none sm:block"
+            onError={(event) => { event.currentTarget.style.display = 'none'; }}
+          />
+          <motion.img
+            aria-hidden="true"
+            src="https://images.thedirect.com/media/photos/doommagic6.png"
+            alt=""
+            initial={{ opacity: 0, scale: 1.04 }}
+            animate={{ opacity: [0.58, 0.62, 0.58], scale: [1, 1.02, 1] }}
+            transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute inset-0 h-full w-full object-cover object-[center_35%] pointer-events-none sm:hidden"
             onError={(event) => { event.currentTarget.style.display = 'none'; }}
           />
           <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#020706]/25 via-[#020706]/40 to-[#020706]/60 pointer-events-none" />
