@@ -549,8 +549,8 @@
       init(onStateChange) {
         this.onStateCallback = onStateChange;
 
-        // Automatically detect local "endgame.mp4" or "endgame.mp3" in the same folder
-        const candidates = ['./endgame.mp4', './endgame.mp3'];
+        // Automatically detect local "TBRS.mp3", "endgame.mp4", or "endgame.mp3" in the same folder
+        const candidates = ['./TBRS.mp3', './endgame.mp4', './endgame.mp3'];
         candidates.forEach((srcPath) => {
           const probeMedia = document.createElement('video');
           probeMedia.preload = 'auto';
@@ -988,8 +988,7 @@
     // =========================================================================
     // 3. SPLASH / START SCREEN ("TBR ROAD TO DOOMSDAY") — 60 FPS GPU TRANSITIONS
     // =========================================================================
-    function StartSplashScreen({ onEnter, isMusicPlaying, onToggleMusic, onPickAudioFile }) {
-      const fileInputRef = useRef(null);
+    function StartSplashScreen({ onEnter, isMusicPlaying, onToggleMusic }) {
       return (
         <motion.div
           key="tbr-splash"
@@ -1126,27 +1125,6 @@
                 className="gpu-60fps px-5 py-3.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-white text-xs font-semibold cursor-pointer"
               >
                 {isMusicPlaying ? '⏸ Jeda Musik' : '🔊 Tes Musik'}
-              </motion.button>
-
-              <input
-                ref={fileInputRef}
-                type="file"
-                accept="audio/*,video/mp4,video/*"
-                className="hidden"
-                onChange={(e) => {
-                  if (e.target.files && e.target.files[0]) {
-                    onPickAudioFile(e.target.files[0]);
-                  }
-                }}
-              />
-              <motion.button
-                whileHover={{ scale: 1.03 }}
-                whileTap={{ scale: 0.97 }}
-                onClick={() => fileInputRef.current && fileInputRef.current.click()}
-                className="gpu-60fps px-4 py-3.5 rounded-full bg-white/5 hover:bg-white/15 border border-white/10 text-slate-200 text-xs font-medium cursor-pointer"
-                title="Pilih file MP4/MP3 dari perangkat Anda (otomatis loop menit 01:40 - 02:40)"
-              >
-                🎵 Pilih File MP4/MP3
               </motion.button>
             </motion.div>
           </motion.div>
@@ -1328,12 +1306,10 @@
       const [quizSelected, setQuizSelected] = useState(null);
 
       const audioEngineRef = useRef(null);
-      const headerAudioInputRef = useRef(null);
       const [isMusicPlaying, setIsMusicPlaying] = useState(false);
       const [isMuted, setIsMuted] = useState(false);
       const [volume, setVolume] = useState(0.65);
       const [loopElapsed, setLoopElapsed] = useState(0);
-      const [customTrackName, setCustomTrackName] = useState('');
 
       useEffect(() => {
         const engine = new EndgameHybridBacksound();
@@ -1459,15 +1435,6 @@
         }
       };
 
-      const handlePickAudioFile = (file) => {
-        if (!file || !audioEngineRef.current) return;
-        audioEngineRef.current.loadUserAudioFile(file);
-        setCustomTrackName(file.name.replace(/\.[^/.]+$/, ''));
-        setIsMusicPlaying(true);
-        setIsMuted(false);
-        showToast(`Memutar lagu: ${file.name}`);
-      };
-
       const handleToggleMute = () => {
         const engine = audioEngineRef.current;
         if (!engine) return;
@@ -1562,7 +1529,6 @@
                 onEnter={handleEnterDashboard}
                 isMusicPlaying={isMusicPlaying}
                 onToggleMusic={handleToggleMusic}
-                onPickAudioFile={handlePickAudioFile}
               />
             )}
           </AnimatePresence>
@@ -1655,31 +1621,12 @@
 
                   <div className="hidden sm:flex flex-col min-w-[96px]">
                     <span className="text-[10px] font-bold text-white truncate max-w-[110px]">
-                      {customTrackName || 'Endgame Theme'}
+                      Endgame Theme
                     </span>
                     <span className="text-[9px] font-mono text-emerald-300">
                       {formatSeconds(loopElapsed)} / 01:00
                     </span>
                   </div>
-
-                  <input
-                    ref={headerAudioInputRef}
-                    type="file"
-                    accept="audio/*,video/mp4,video/*"
-                    className="hidden"
-                    onChange={(e) => {
-                      if (e.target.files && e.target.files[0]) {
-                        handlePickAudioFile(e.target.files[0]);
-                      }
-                    }}
-                  />
-                  <button
-                    onClick={() => headerAudioInputRef.current && headerAudioInputRef.current.click()}
-                    title="Pilih file MP4/MP3 lokal (otomatis loop menit 01:40 - 02:40)"
-                    className="text-xs text-slate-300 hover:text-emerald-300 p-1 cursor-pointer"
-                  >
-                    🎵
-                  </button>
 
                   <button
                     onClick={handleToggleMute}
