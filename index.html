@@ -459,7 +459,33 @@
     const DOOM_ACTOR = {
       character: 'Victor Von Doom',
       actor: 'Robert Downey Jr.',
-      wiki: 'Robert_Downey_Jr.',
+      wiki: 'Doctor_Doom',
+    };
+
+    const CHARACTER_DEFINITIONS = {
+      'Victor Von Doom': 'Victor Von Doom, dikenal sebagai Doctor Doom, adalah ilmuwan jenius dan penguasa Latveria. Ia menggabungkan teknologi canggih dengan ilmu sihir dan menjadi rival utama Fantastic Four.',
+      'Sam Wilson': 'Sam Wilson adalah mantan penerbang penyelamat Angkatan Udara yang meneruskan mantel Captain America dan memimpin Avengers baru.',
+      'Joaquin Torres': 'Joaquin Torres adalah perwira Angkatan Udara dan sekutu Sam Wilson yang meneruskan peran Falcon dengan sayap berteknologi tinggi.',
+      'Shang-Chi': 'Shang-Chi adalah ahli bela diri yang mewarisi Sepuluh Cincin, senjata kuno dengan kekuatan misterius.',
+      'Shuri': 'Shuri adalah ilmuwan jenius Wakanda yang pernah menjadi Black Panther dan melindungi bangsanya dengan teknologi vibranium.',
+      'Scott Lang': 'Scott Lang adalah mantan pencuri yang menjadi Ant-Man, pahlawan yang dapat mengecil atau membesar dengan teknologi Partikel Pym.',
+      'Thor': 'Thor adalah Dewa Petir dari Asgard dan salah satu pahlawan terkuat yang pernah bergabung dengan Avengers.',
+      'Yelena Belova': 'Yelena Belova adalah mata-mata terlatih Red Room dan anggota New Avengers yang mengandalkan keterampilan serta ketangguhannya.',
+      'Bucky Barnes': 'Bucky Barnes, dikenal sebagai Winter Soldier, adalah sahabat Steve Rogers dan mantan prajurit yang berjuang menebus masa lalunya.',
+      'Bob / Sentry': 'Bob Reynolds adalah Sentry, sosok berkekuatan luar biasa yang juga harus menghadapi sisi gelapnya, The Void.',
+      'John Walker': 'John Walker adalah mantan Captain America yang kemudian dikenal sebagai U.S. Agent, prajurit dengan kemampuan tempur tinggi.',
+      'Red Guardian': 'Alexei Shostakov, Red Guardian, adalah prajurit super Rusia dan sosok ayah bagi Yelena serta Natasha.',
+      'Ghost': 'Ava Starr, dikenal sebagai Ghost, dapat menembus benda padat setelah tubuhnya terdampak kecelakaan energi kuantum.',
+      'Reed Richards': 'Reed Richards, Mister Fantastic, adalah ilmuwan dan pemimpin Fantastic Four yang tubuhnya mampu meregang secara elastis.',
+      'Sue Storm': 'Sue Storm, Invisible Woman, adalah anggota Fantastic Four yang dapat menghilang dan menciptakan medan gaya pelindung.',
+      'Johnny Storm': 'Johnny Storm, Human Torch, adalah anggota Fantastic Four yang dapat menyelimuti tubuhnya dengan api dan terbang.',
+      'Ben Grimm': 'Ben Grimm, The Thing, adalah sahabat Reed Richards dengan tubuh berbatu dan kekuatan fisik yang luar biasa.',
+      'Charles Xavier': 'Charles Xavier, Professor X, adalah pemimpin para mutan dan telepat kuat yang memperjuangkan hidup berdampingan secara damai.',
+      'Magneto': 'Magneto adalah mutan yang mampu mengendalikan medan magnet dan menjadi salah satu tokoh paling berpengaruh dalam perjuangan mutan.',
+      'Cyclops': 'Scott Summers, Cyclops, adalah pemimpin X-Men yang memancarkan energi optik kuat dan mengendalikannya dengan visor khusus.',
+      'Beast': 'Hank McCoy, Beast, adalah ilmuwan jenius dan mutan dengan kekuatan, kelincahan, serta penampilan berwarna biru.',
+      'Mystique': 'Mystique adalah mutan pengubah wujud yang dapat meniru penampilan orang lain.',
+      'Gambit': 'Gambit adalah mutan ahli kartu yang dapat mengisi benda dengan energi kinetik eksplosif.',
     };
 
     const POSTCREDITS_TIMELINE = [
@@ -1031,6 +1057,7 @@
       });
 
       const [selectedItem, setSelectedItem] = useState(null);
+      const [selectedCharacter, setSelectedCharacter] = useState(null);
       const [showGuidePopup, setShowGuidePopup] = useState(false);
       const [toastMsg, setToastMsg] = useState('');
       const [quizIndex, setQuizIndex] = useState(0);
@@ -1630,7 +1657,7 @@
                 <div className="rounded-[22px] bg-gradient-to-r from-[#0B2922] via-[#10262A] to-[#131C26] border border-emerald-400/30 p-6 sm:p-7 mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
                   <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 max-w-2xl">
                     {/* Robert Downey Jr. Portrait */}
-                    <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-emerald-950 border-2 border-emerald-400/60 shadow-[0_0_28px_rgba(16,185,129,0.35)] flex-shrink-0 flex items-center justify-center">
+                    <button type="button" onClick={() => setSelectedCharacter({ ...DOOM_ACTOR, photo: actorPhotoMap[DOOM_ACTOR.wiki] })} aria-label="Lihat definisi Victor Von Doom" className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-emerald-950 border-2 border-emerald-400/60 shadow-[0_0_28px_rgba(16,185,129,0.35)] flex-shrink-0 flex items-center justify-center cursor-pointer">
                       {actorPhotoMap[DOOM_ACTOR.wiki] ? (
                         <img
                           src={actorPhotoMap[DOOM_ACTOR.wiki]}
@@ -1647,7 +1674,7 @@
                           RDJ
                         </span>
                       )}
-                    </div>
+                    </button>
 
                     <div className="space-y-2">
                       <div className="flex flex-wrap items-center gap-2">
@@ -1711,10 +1738,12 @@
                               .slice(0, 2)
                               .join('');
                             return (
-                              <motion.div
+                              <motion.button
+                                type="button"
                                 key={m.character}
+                                onClick={() => setSelectedCharacter({ ...m, photo: photoUrl })}
                                 whileHover={{ y: -3, scale: 1.02 }}
-                                className="gpu-60fps flex items-center gap-2.5 p-2 rounded-2xl bg-black/40 border border-white/10 hover:border-white/25 transition-colors"
+                                className="gpu-60fps w-full text-left flex items-center gap-2.5 p-2 rounded-2xl bg-black/40 border border-white/10 hover:border-white/25 transition-colors cursor-pointer"
                               >
                                 <div className="relative w-11 h-11 rounded-full overflow-hidden bg-slate-800 border border-white/20 flex-shrink-0 flex items-center justify-center">
                                   <span className="font-mono text-[11px] font-bold text-slate-300">
@@ -1741,7 +1770,7 @@
                                     {m.actor}
                                   </div>
                                 </div>
-                              </motion.div>
+                              </motion.button>
                             );
                           })}
                         </div>
@@ -2154,6 +2183,49 @@
               </div>
             </div>
           )}
+
+          {/* Character Definition Popup */}
+          <AnimatePresence>
+            {selectedCharacter && (
+              <motion.div
+                key="character-definition-modal"
+                initial={{ opacity: 0 }}
+                animate={{ opacity: 1 }}
+                exit={{ opacity: 0 }}
+                onClick={() => setSelectedCharacter(null)}
+                className="fixed inset-0 z-[60] bg-black/75 backdrop-blur-md flex items-center justify-center overflow-y-auto p-4"
+              >
+                <motion.div
+                  initial={{ opacity: 0, scale: 0.96, y: 12 }}
+                  animate={{ opacity: 1, scale: 1, y: 0 }}
+                  exit={{ opacity: 0, scale: 0.96, y: 12 }}
+                  onClick={(e) => e.stopPropagation()}
+                  className="w-full max-w-lg rounded-[26px] bg-[#131C26]/95 border border-white/20 shadow-2xl overflow-hidden"
+                >
+                  <div className="flex items-center justify-between gap-4 p-5 border-b border-white/10">
+                    <div className="flex items-center gap-3 min-w-0">
+                      <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-800 border border-white/20 flex-shrink-0 flex items-center justify-center">
+                        {selectedCharacter.photo ? (
+                          <img src={selectedCharacter.photo} alt={selectedCharacter.character} className="w-full h-full object-cover object-top" />
+                        ) : (
+                          <span className="font-mono text-xs font-bold text-slate-300">{selectedCharacter.actor.split(' ').map((part) => part[0]).slice(0, 2).join('')}</span>
+                        )}
+                      </div>
+                      <div className="min-w-0">
+                        <h3 className="text-lg font-bold text-white">{selectedCharacter.character}</h3>
+                        <p className="text-xs text-slate-300">Diperankan oleh {selectedCharacter.actor}</p>
+                      </div>
+                    </div>
+                    <button type="button" onClick={() => setSelectedCharacter(null)} aria-label="Tutup definisi karakter" className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm cursor-pointer flex-shrink-0">✕</button>
+                  </div>
+                  <div className="p-5">
+                    <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-300">Profil Karakter</span>
+                    <p className="text-sm text-slate-200 leading-relaxed mt-2">{CHARACTER_DEFINITIONS[selectedCharacter.character] || `${selectedCharacter.character} adalah salah satu anggota penting dari faksi ini.`}</p>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
 
           {/* Toast Notification */}
           {toastMsg && (
