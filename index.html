@@ -626,9 +626,9 @@
         this.isPlaying = false;
         this.isMuted = false;
         this.volume = 0.75;
-        this.loopDuration = 60.0;
-        this.loopStart = 0;
-        this.loopEnd = 60;
+        this.loopDuration = LOOP_END_SEC - LOOP_START_SEC;
+        this.loopStart = LOOP_START_SEC;
+        this.loopEnd = LOOP_END_SEC;
         this.loopBoundsReady = false;
         this.loopCheckTimer = null;
         this.onStateCallback = null;
@@ -644,12 +644,11 @@
         audio.volume = this.volume;
 
         const applyLoopBounds = () => {
-          if (!Number.isFinite(audio.duration)) return;
+          if (!Number.isFinite(audio.duration) || audio.duration < LOOP_END_SEC) return;
 
-          const hasFullTrack = audio.duration >= LOOP_END_SEC;
-          this.loopStart = hasFullTrack ? LOOP_START_SEC : 0;
-          this.loopEnd = hasFullTrack ? LOOP_END_SEC : audio.duration;
-          this.loopDuration = Math.max(1, this.loopEnd - this.loopStart);
+          this.loopStart = LOOP_START_SEC;
+          this.loopEnd = LOOP_END_SEC;
+          this.loopDuration = LOOP_END_SEC - LOOP_START_SEC;
           this.loopBoundsReady = true;
 
           if (audio.currentTime < this.loopStart || audio.currentTime >= this.loopEnd) {
@@ -661,8 +660,7 @@
           if (!this.isPlaying || !this.loopBoundsReady || !Number.isFinite(audio.currentTime)) return;
 
           if (audio.currentTime >= this.loopEnd) {
-            const elapsed = (audio.currentTime - this.loopStart) % this.loopDuration;
-            audio.currentTime = this.loopStart + elapsed;
+            audio.currentTime = this.loopStart;
           } else if (audio.currentTime < this.loopStart) {
             audio.currentTime = this.loopStart;
           }
@@ -678,6 +676,7 @@
         audio.addEventListener('loadedmetadata', applyLoopBounds);
         audio.addEventListener('durationchange', applyLoopBounds);
         audio.addEventListener('timeupdate', enforceLoopBounds);
+        audio.addEventListener('seeking', enforceLoopBounds);
         audio.addEventListener('play', () => {
           this.isPlaying = true;
           if (this.loopCheckTimer === null) {
@@ -705,10 +704,10 @@
           this.audio.muted = this.isMuted;
           this.audio.volume = this.isMuted ? 0 : this.volume;
           if (Number.isFinite(this.audio.duration)) {
-            const hasFullTrack = this.audio.duration >= LOOP_END_SEC;
-            this.loopStart = hasFullTrack ? LOOP_START_SEC : 0;
-            this.loopEnd = hasFullTrack ? LOOP_END_SEC : this.audio.duration;
-            this.loopDuration = Math.max(1, this.loopEnd - this.loopStart);
+            if (this.audio.duration < LOOP_END_SEC) return false;
+            this.loopStart = LOOP_START_SEC;
+            this.loopEnd = LOOP_END_SEC;
+            this.loopDuration = LOOP_END_SEC - LOOP_START_SEC;
             this.loopBoundsReady = true;
           } else {
             // Queue the seek so playback starts at 01:40 once metadata is ready.
@@ -750,7 +749,7 @@
 
       getLoopElapsedSeconds() {
         if (!this.audio || !this.isPlaying) return 0;
-        return Math.max(0, (this.audio.currentTime - this.loopStart) % this.loopDuration);
+        return Math.max(0, Math.min(this.loopDuration, this.audio.currentTime - this.loopStart));
       }
 
       destroy() {
