@@ -794,14 +794,15 @@
         >
           <motion.img
             aria-hidden="true"
-            src="https://lumiere-a.akamaihd.net/v1/images/g_disneymovies_avengers_doomsday_12_917b0588.jpeg?region=0%2C0%2C1300%2C730"
+            src="https://images.thedirect.com/media/photos/doommagic4.png"
             alt=""
             initial={{ opacity: 0, scale: 1.04 }}
-            animate={{ opacity: [0.18, 0.28, 0.18], scale: [1, 1.035, 1] }}
+            animate={{ opacity: [0.6, 0.66, 0.6], scale: [1, 1.035, 1] }}
             transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
-            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+            className="absolute right-0 bottom-0 h-full w-full object-contain object-right-bottom pointer-events-none"
+            onError={(event) => { event.currentTarget.style.display = 'none'; }}
           />
-          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#020706]/70 via-[#020706]/85 to-[#020706]/95 pointer-events-none" />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#020706]/25 via-[#020706]/40 to-[#020706]/60 pointer-events-none" />
           <motion.img
             src="https://lumiere-a.akamaihd.net/v1/images/image_2aea2259.png"
             alt="Logo Avengers: Doomsday"
