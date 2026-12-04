@@ -1049,7 +1049,7 @@
 
       const [actorPhotoMap, setActorPhotoMap] = useState(() => {
         try {
-          const cached = localStorage.getItem('tbr_doomsday_actors_v1');
+          const cached = localStorage.getItem('tbr_doomsday_actors_v2');
           return cached ? JSON.parse(cached) : {};
         } catch {
           return {};
@@ -1180,7 +1180,7 @@
                   (data.thumbnail && data.thumbnail.source) ||
                   (data.originalimage && data.originalimage.source);
                 if (rawUrl) {
-                  updates[person.wiki] = rawUrl.replace(/\/(\d+)px-/, '/240px-');
+                  updates[person.wiki] = rawUrl;
                 }
               } catch {
                 // Keep initials avatar fallback
@@ -1192,7 +1192,7 @@
             setActorPhotoMap((prev) => {
               const merged = { ...prev, ...updates };
               try {
-                localStorage.setItem('tbr_doomsday_actors_v1', JSON.stringify(merged));
+                localStorage.setItem('tbr_doomsday_actors_v2', JSON.stringify(merged));
               } catch {}
               return merged;
             });
