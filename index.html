@@ -488,6 +488,31 @@
       'Gambit': 'Gambit adalah mutan ahli kartu yang dapat mengisi benda dengan energi kinetik eksplosif.',
     };
 
+    const CHARACTER_IMAGE_TITLES = {
+      'Sam Wilson': 'Sam_Wilson_(Marvel_Cinematic_Universe)',
+      'Joaquin Torres': 'Joaquin_Torres_(Marvel_Cinematic_Universe)',
+      'Shang-Chi': 'Shang-Chi_(Marvel_Cinematic_Universe)',
+      'Shuri': 'Shuri_(Marvel_Cinematic_Universe)',
+      'Scott Lang': 'Scott_Lang_(Marvel_Cinematic_Universe)',
+      'Thor': 'Thor_(Marvel_Cinematic_Universe)',
+      'Yelena Belova': 'Yelena_Belova_(Marvel_Cinematic_Universe)',
+      'Bucky Barnes': 'Bucky_Barnes_(Marvel_Cinematic_Universe)',
+      'Bob / Sentry': 'Sentry_(Marvel_Cinematic_Universe)',
+      'John Walker': 'John_Walker_(Marvel_Cinematic_Universe)',
+      'Red Guardian': 'Red_Guardian_(Marvel_Cinematic_Universe)',
+      'Ghost': 'Ghost_(Marvel_Cinematic_Universe)',
+      'Reed Richards': 'Reed_Richards_(Marvel_Cinematic_Universe)',
+      'Sue Storm': 'Sue_Storm_(Marvel_Cinematic_Universe)',
+      'Johnny Storm': 'Johnny_Storm_(Marvel_Cinematic_Universe)',
+      'Ben Grimm': 'Ben_Grimm_(Marvel_Cinematic_Universe)',
+      'Charles Xavier': 'Professor_X_(Earth-838)',
+      'Magneto': 'Magneto_(Earth-838)',
+      'Cyclops': 'Cyclops_(Earth-10005)',
+      'Beast': 'Beast_(Earth-838)',
+      'Mystique': 'Mystique_(Earth-10005)',
+      'Gambit': 'Gambit_(Earth-10005)',
+    };
+
     const POSTCREDITS_TIMELINE = [
       {
         film: 'Shang-Chi and the Legend of the Ten Rings (2021)',
@@ -1023,7 +1048,7 @@
     // =========================================================================
     function App() {
       const [hasEntered, setHasEntered] = useState(false);
-      const [activeTab, setActiveTab] = useState('watchlist');
+      const [activeTab, setActiveTab] = useState('briefing');
       const [activeCategory, setActiveCategory] = useState('all');
       const [searchOpen, setSearchOpen] = useState(false);
       const [searchQuery, setSearchQuery] = useState('');
@@ -1041,6 +1066,15 @@
       const [posterMap, setPosterMap] = useState(() => {
         try {
           const cached = localStorage.getItem('tbr_doomsday_posters_v1');
+          return cached ? JSON.parse(cached) : {};
+        } catch {
+          return {};
+        }
+      });
+
+      const [characterPhotoMap, setCharacterPhotoMap] = useState(() => {
+        try {
+          const cached = localStorage.getItem('tbr_doomsday_characters_v1');
           return cached ? JSON.parse(cached) : {};
         } catch {
           return {};
@@ -1154,6 +1188,51 @@
           cancelled = true;
         };
       }, [posterMap]);
+
+      // Fetch Superhero portraits separately from actor portraits
+      useEffect(() => {
+        const missing = FACTIONS_DATA.flatMap((f) => f.members).filter(
+          (person) => CHARACTER_IMAGE_TITLES[person.character] && !characterPhotoMap[person.character]
+        );
+        if (missing.length === 0) return;
+
+        let cancelled = false;
+        (async () => {
+          const updates = {};
+          await Promise.allSettled(
+            missing.map(async (person) => {
+              try {
+                const title = CHARACTER_IMAGE_TITLES[person.character];
+                const res = await fetch(
+                  `https://en.wikipedia.org/api/rest_v1/page/summary/${encodeURIComponent(title)}`,
+                  { headers: { Accept: 'application/json' } }
+                );
+                if (!res.ok) return;
+                const data = await res.json();
+                const image = (data.originalimage && data.originalimage.source) ||
+                  (data.thumbnail && data.thumbnail.source);
+                if (image) updates[person.character] = image;
+              } catch {
+                // Keep the character portrait fallback
+              }
+            })
+          );
+
+          if (!cancelled && Object.keys(updates).length > 0) {
+            setCharacterPhotoMap((prev) => {
+              const merged = { ...prev, ...updates };
+              try {
+                localStorage.setItem('tbr_doomsday_characters_v1', JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
+        })();
+
+        return () => {
+          cancelled = true;
+        };
+      }, [characterPhotoMap]);
 
       // Fetch Actor Portraits from Wikipedia REST API
       useEffect(() => {
@@ -1358,6 +1437,7 @@
               <nav className="order-3 lg:order-2 w-full lg:w-auto flex items-center justify-between lg:justify-center bg-[#0B0F15]/95 border border-white/10 rounded-full p-1.5 shadow-xl">
                 <div className="flex items-center gap-1 overflow-x-auto no-scrollbar">
                   {[
+                    { id: 'briefing', label: 'Doomsday' },
                     { id: 'watchlist', label: 'Daftar Tonton' },
                     { id: 'factions', label: 'Faksi' },
                     { id: 'postcredits', label: 'Post-Credits' },
@@ -1473,6 +1553,90 @@
                   </button>
                 )}
               </div>
+            )}
+
+            {/* Doomsday Briefing Tab */}
+            {activeTab === 'briefing' && (
+              <section className="relative isolate overflow-hidden rounded-[26px] border border-emerald-400/30 bg-[#07120F]/90 p-5 sm:p-8 lg:p-10 shadow-[0_25px_80px_-25px_rgba(16,185,129,0.35)]">
+                <motion.div
+                  aria-hidden="true"
+                  className="absolute -top-24 -right-20 -z-10 w-80 h-80 rounded-full bg-emerald-400/25 blur-[90px] pointer-events-none"
+                  animate={{ opacity: [0.25, 0.65, 0.25], scale: [0.9, 1.15, 0.9], x: [0, -18, 0], y: [0, 18, 0] }}
+                  transition={{ duration: 6, repeat: Infinity, ease: 'easeInOut' }}
+                />
+                <motion.div
+                  aria-hidden="true"
+                  className="absolute -bottom-32 left-1/4 -z-10 w-72 h-72 rounded-full bg-green-500/15 blur-[80px] pointer-events-none"
+                  animate={{ opacity: [0.15, 0.45, 0.15], scale: [1.05, 0.9, 1.05] }}
+                  transition={{ duration: 8, repeat: Infinity, ease: 'easeInOut' }}
+                />
+                <motion.div
+                  initial={{ opacity: 0, y: 18 }}
+                  animate={{ opacity: 1, y: 0 }}
+                  transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
+                  className="relative"
+                >
+                  <div className="mb-7 max-w-3xl">
+                    <span className="inline-flex items-center gap-2 rounded-full border border-emerald-400/30 bg-emerald-400/10 px-3 py-1 font-mono text-[10px] sm:text-xs uppercase tracking-[0.18em] text-emerald-300">
+                      <motion.span animate={{ opacity: [0.45, 1, 0.45] }} transition={{ duration: 2, repeat: Infinity }} className="w-2 h-2 rounded-full bg-emerald-300 shadow-[0_0_12px_rgba(52,211,153,0.9)]" />
+                      Berkas TVA • Ancaman Multiverse
+                    </span>
+                    <h2 className="mt-4 text-3xl sm:text-5xl font-extrabold tracking-tight text-white">Memahami Jalan Menuju <span className="text-emerald-300">Doomsday</span></h2>
+                    <p className="mt-4 max-w-2xl text-sm sm:text-base leading-relaxed text-slate-200">
+                      Sebelum melihat daftar film dan faksi, kenali tiga hal yang menyatukan konflik besar ini: semesta yang saling terhubung, Incursion, dan Victor Von Doom.
+                    </p>
+                  </div>
+
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                    {[
+                      {
+                        number: '01',
+                        title: 'Apa itu Multiverse?',
+                        color: 'text-sky-300 border-sky-400/25',
+                        body: 'Multiverse adalah kumpulan banyak semesta dengan sejarah dan kemungkinan yang berbeda. Earth-616, Earth-828, dan Earth-10005 adalah contoh realitas yang menjadi penting dalam kisah ini.',
+                      },
+                      {
+                        number: '02',
+                        title: 'Apa itu Incursion?',
+                        color: 'text-amber-300 border-amber-400/25',
+                        body: 'Incursion terjadi ketika dua semesta bertabrakan. Jika tabrakan itu tidak dihentikan, satu atau bahkan kedua realitas dapat hancur. Perjalanan lintas semesta membuat ancaman ini semakin dekat.',
+                      },
+                      {
+                        number: '03',
+                        title: 'Apa tujuan Doctor Doom?',
+                        color: 'text-emerald-300 border-emerald-400/30',
+                        body: 'Doom adalah ancaman utama bagi para pahlawan. Ia menguasai teknologi dan sihir. Pembacaan dari setup ceritanya: ia ingin mengambil kendali atas krisis Multiverse. Motif dan rencana lengkapnya belum dijelaskan dalam sinopsis resmi.',
+                      },
+                      {
+                        number: '04',
+                        title: 'Apa premis Avengers: Doomsday?',
+                        color: 'text-violet-300 border-violet-400/25',
+                        body: 'Pahlawan dari tiga semesta berada di jalur tabrakan dan harus menghadapi ancaman eksistensial. Avengers, Fantastic Four, X-Men, dan para pahlawan lain pun terseret ke dalam konflik yang menentukan masa depan Multiverse.',
+                      },
+                    ].map((item, index) => (
+                      <motion.article
+                        key={item.number}
+                        initial={{ opacity: 0, y: 16 }}
+                        animate={{ opacity: 1, y: 0 }}
+                        transition={{ delay: 0.08 + index * 0.09, duration: 0.4 }}
+                        whileHover={{ y: -3, borderColor: 'rgba(52, 211, 153, 0.45)' }}
+                        className="rounded-[22px] border bg-[#0B1518]/75 p-5 sm:p-6 backdrop-blur-sm transition-colors"
+                      >
+                        <div className="flex items-center gap-3 mb-3">
+                          <span className={`font-mono text-xs ${item.color}`}>{item.number}</span>
+                          <h3 className={`text-lg sm:text-xl font-bold ${item.color}`}>{item.title}</h3>
+                        </div>
+                        <p className="text-sm leading-relaxed text-slate-200">{item.body}</p>
+                      </motion.article>
+                    ))}
+                  </div>
+
+                  <div className="mt-5 flex flex-col sm:flex-row items-start sm:items-center justify-between gap-4 rounded-2xl border border-emerald-400/20 bg-emerald-400/[0.07] p-4 sm:px-5">
+                    <p className="text-xs sm:text-sm text-slate-200">Mulai dari latar ceritanya, lalu telusuri urutan film, faksi, dan petunjuk penting.</p>
+                    <button type="button" onClick={() => setActiveTab('watchlist')} className="shrink-0 rounded-full bg-emerald-300 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-200 transition-colors cursor-pointer">Jelajahi Daftar Tonton →</button>
+                  </div>
+                </motion.div>
+              </section>
             )}
 
             {/* Watchlist Tab */}
@@ -1731,7 +1895,7 @@
                         {/* Actor Faces & Character Cards */}
                         <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
                           {f.members.map((m) => {
-                            const photoUrl = actorPhotoMap[m.wiki];
+                            const photoUrl = characterPhotoMap[m.character] || actorPhotoMap[m.wiki];
                             const initials = m.actor
                               .split(' ')
                               .map((part) => part[0])
@@ -1741,7 +1905,7 @@
                               <motion.button
                                 type="button"
                                 key={m.character}
-                                onClick={() => setSelectedCharacter({ ...m, photo: photoUrl })}
+                                onClick={() => setSelectedCharacter({ ...m, photo: actorPhotoMap[m.wiki] })}
                                 whileHover={{ y: -3, scale: 1.02 }}
                                 className="gpu-60fps w-full text-left flex items-center gap-2.5 p-2 rounded-2xl bg-black/40 border border-white/10 hover:border-white/25 transition-colors cursor-pointer"
                               >
@@ -1752,7 +1916,7 @@
                                   {photoUrl && (
                                     <img
                                       src={photoUrl}
-                                      alt={`${m.actor} sebagai ${m.character}`}
+                                      alt={m.character}
                                       loading="lazy"
                                       referrerPolicy="no-referrer"
                                       onError={(e) => {
@@ -2204,7 +2368,7 @@
                 >
                   <div className="flex items-center justify-between gap-4 p-5 border-b border-white/10">
                     <div className="flex items-center gap-3 min-w-0">
-                      <div className="w-14 h-14 rounded-full overflow-hidden bg-slate-800 border border-white/20 flex-shrink-0 flex items-center justify-center">
+                      <div className="w-16 h-16 rounded-full overflow-hidden bg-slate-800 border-2 border-emerald-400/70 shadow-[0_0_20px_rgba(16,185,129,0.25)] flex-shrink-0 flex items-center justify-center">
                         {selectedCharacter.photo ? (
                           <img src={selectedCharacter.photo} alt={selectedCharacter.character} className="w-full h-full object-cover object-top" />
                         ) : (
