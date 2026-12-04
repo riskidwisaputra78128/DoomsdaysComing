@@ -1599,6 +1599,37 @@
                     </p>
                   </div>
 
+                  <motion.div
+                    initial={{ opacity: 0, y: 14 }}
+                    animate={{ opacity: 1, y: 0 }}
+                    transition={{ delay: 0.12, duration: 0.5 }}
+                    className="mb-6 grid grid-cols-1 lg:grid-cols-12 gap-3"
+                  >
+                    <motion.figure whileHover={{ scale: 1.01 }} className="relative lg:col-span-7 min-h-[230px] sm:min-h-[310px] overflow-hidden rounded-[22px] border border-emerald-300/25 bg-black/40">
+                      <img src="https://lumiere-a.akamaihd.net/v1/images/g_disneymovies_avengers_doomsday_12_917b0588.jpeg?region=0%2C0%2C1300%2C730" alt="Victor von Doom dalam visual resmi Avengers: Doomsday" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.closest('figure')?.classList.add('hidden'); }} className="absolute inset-0 w-full h-full object-cover object-center" />
+                      <div className="absolute inset-0 bg-gradient-to-t from-[#06100D]/95 via-[#06100D]/10 to-transparent" />
+                      <figcaption className="absolute inset-x-0 bottom-0 flex items-end justify-between gap-3 p-4 sm:p-5">
+                        <div>
+                          <span className="font-mono text-[10px] uppercase tracking-[0.18em] text-emerald-300">Ancaman dari Latveria</span>
+                          <h3 className="mt-1 text-xl sm:text-2xl font-extrabold text-white">Victor Von Doom</h3>
+                        </div>
+                        <a href="https://movies.disney.com/avengers-doomsday" target="_blank" rel="noreferrer" className="shrink-0 rounded-full border border-white/20 bg-black/45 px-3 py-1.5 text-[10px] font-mono text-white hover:bg-black/65">VISUAL RESMI ↗</a>
+                      </figcaption>
+                    </motion.figure>
+                    <div className="lg:col-span-5 grid grid-cols-2 lg:grid-cols-1 gap-3">
+                      <motion.figure whileHover={{ scale: 1.015 }} className="relative min-h-[150px] sm:min-h-[190px] overflow-hidden rounded-[22px] border border-white/15 bg-black/40">
+                        <img src="https://lumiere-a.akamaihd.net/v1/images/g_disneymovies_avengers_doomsday_11_bea6353c.jpeg?region=0%2C0%2C1300%2C730" alt="Sam Wilson sebagai Captain America dalam Avengers: Doomsday" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.closest('figure')?.classList.add('hidden'); }} className="absolute inset-0 w-full h-full object-cover object-center" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-transparent" />
+                        <figcaption className="absolute bottom-0 p-3 text-xs sm:text-sm font-bold text-white">Sam Wilson • Captain America</figcaption>
+                      </motion.figure>
+                      <motion.figure whileHover={{ scale: 1.015 }} className="relative min-h-[150px] sm:min-h-[190px] overflow-hidden rounded-[22px] border border-white/15 bg-black/40">
+                        <img src="https://lumiere-a.akamaihd.net/v1/images/g_disneymovies_avengers_doomsday_1_9269927f.jpeg?region=0%2C0%2C1300%2C730" alt="Para pahlawan dari Avengers: Doomsday" loading="lazy" referrerPolicy="no-referrer" onError={(e) => { e.currentTarget.closest('figure')?.classList.add('hidden'); }} className="absolute inset-0 w-full h-full object-cover object-center" />
+                        <div className="absolute inset-0 bg-gradient-to-t from-black/85 to-transparent" />
+                        <figcaption className="absolute bottom-0 p-3 text-xs sm:text-sm font-bold text-white">Para pahlawan lintas semesta</figcaption>
+                      </motion.figure>
+                    </div>
+                  </motion.div>
+
                   <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
                     {[
                       {
