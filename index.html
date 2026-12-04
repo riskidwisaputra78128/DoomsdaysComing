@@ -388,7 +388,14 @@
         accent: 'text-sky-300',
         summary:
           'Tim Avengers baru yang dibentuk kembali oleh Sam Wilson pasca Brave New World tanpa kendali birokrasi pemerintah.',
-        members: ['Sam Wilson', 'Joaquin Torres', 'Shang-Chi', 'Shuri', 'Scott Lang', 'Thor'],
+        members: [
+          { character: 'Sam Wilson', actor: 'Anthony Mackie', wiki: 'Anthony_Mackie' },
+          { character: 'Joaquin Torres', actor: 'Danny Ramirez', wiki: 'Danny_Ramirez' },
+          { character: 'Shang-Chi', actor: 'Simu Liu', wiki: 'Simu_Liu' },
+          { character: 'Shuri', actor: 'Letitia Wright', wiki: 'Letitia_Wright' },
+          { character: 'Scott Lang', actor: 'Paul Rudd', wiki: 'Paul_Rudd' },
+          { character: 'Thor', actor: 'Chris Hemsworth', wiki: 'Chris_Hemsworth' },
+        ],
         mission:
           'Melindungi populasi Earth-616 dari dampak langsung Incursion dan menyatukan kembali para pahlawan veteran.',
       },
@@ -400,7 +407,14 @@
         accent: 'text-amber-300',
         summary:
           'Mantan agen operasi hitam yang bertransformasi menjadi The New Avengers di bawah sorotan publik, menyimpan kekuatan tak tertandingi milik Sentry.',
-        members: ['Yelena Belova', 'Bucky Barnes', 'Bob / Sentry', 'John Walker', 'Red Guardian', 'Ghost'],
+        members: [
+          { character: 'Yelena Belova', actor: 'Florence Pugh', wiki: 'Florence_Pugh' },
+          { character: 'Bucky Barnes', actor: 'Sebastian Stan', wiki: 'Sebastian_Stan' },
+          { character: 'Bob / Sentry', actor: 'Lewis Pullman', wiki: 'Lewis_Pullman' },
+          { character: 'John Walker', actor: 'Wyatt Russell', wiki: 'Wyatt_Russell' },
+          { character: 'Red Guardian', actor: 'David Harbour', wiki: 'David_Harbour' },
+          { character: 'Ghost', actor: 'Hannah John-Kamen', wiki: 'Hannah_John-Kamen' },
+        ],
         mission:
           'Menangani ancaman ekstrem dengan taktik tanpa kompromi sekaligus menjaga kestabilan psikologis Sentry.',
       },
@@ -412,7 +426,12 @@
         accent: 'text-cyan-300',
         summary:
           'Keluarga ilmuwan dari dunia retro-futuristik Earth-828 yang memiliki pengetahuan terdalam mengenai fisika Multiverse dan sejarah Victor Von Doom.',
-        members: ['Reed Richards', 'Sue Storm', 'Johnny Storm', 'Ben Grimm', 'Franklin Richards'],
+        members: [
+          { character: 'Reed Richards', actor: 'Pedro Pascal', wiki: 'Pedro_Pascal' },
+          { character: 'Sue Storm', actor: 'Vanessa Kirby', wiki: 'Vanessa_Kirby' },
+          { character: 'Johnny Storm', actor: 'Joseph Quinn', wiki: 'Joseph_Quinn' },
+          { character: 'Ben Grimm', actor: 'Ebon Moss-Bachrach', wiki: 'Ebon_Moss-Bachrach' },
+        ],
         mission:
           'Mengejar jejak Victor Von Doom ke Earth-616 dan mencegah kehancuran total akibat tabrakan semesta.',
       },
@@ -424,11 +443,24 @@
         accent: 'text-emerald-300',
         summary:
           'Para mutan dari realitas paralel tempat Monica Rambeau terdampar, yang kini berjuang mempertahankan dunia mereka dari ambang pemusnahan.',
-        members: ['Charles Xavier', 'Magneto', 'Cyclops', 'Beast', 'Mystique', 'Gambit'],
+        members: [
+          { character: 'Charles Xavier', actor: 'Patrick Stewart', wiki: 'Patrick_Stewart' },
+          { character: 'Magneto', actor: 'Ian McKellen', wiki: 'Ian_McKellen' },
+          { character: 'Cyclops', actor: 'James Marsden', wiki: 'James_Marsden' },
+          { character: 'Beast', actor: 'Kelsey Grammer', wiki: 'Kelsey_Grammer' },
+          { character: 'Mystique', actor: 'Rebecca Romijn', wiki: 'Rebecca_Romijn' },
+          { character: 'Gambit', actor: 'Channing Tatum', wiki: 'Channing_Tatum' },
+        ],
         mission:
           'Menyelamatkan semesta mutan dari Incursion—memicu dilema moral ketika hanya satu dunia yang dapat bertahan.',
       },
     ];
+
+    const DOOM_ACTOR = {
+      character: 'Victor Von Doom',
+      actor: 'Robert Downey Jr.',
+      wiki: 'Robert_Downey_Jr.',
+    };
 
     const POSTCREDITS_TIMELINE = [
       {
@@ -520,11 +552,10 @@
     ];
 
     // =========================================================================
-    // 2. DEDICATED TBRS.MP3 BACKSOUND ENGINE (AUTO-START + 1-MINUTE LOOP)
+    // 2. TBRS.MP3 BACKSOUND ENGINE (1-MINUTE LOOP: 01:40 TO 02:40)
     // =========================================================================
     const LOOP_START_SEC = 100; // 01:40
-    const LOOP_DURATION_SEC = 60; // 60 seconds exact loop
-    const LOOP_END_SEC = LOOP_START_SEC + LOOP_DURATION_SEC;
+    const LOOP_END_SEC = 160;   // 02:40 (60 seconds duration)
 
     class TBRSBacksoundPlayer {
       constructor() {
@@ -538,31 +569,37 @@
 
       init(onStateChange) {
         this.onStateCallback = onStateChange;
+        if (this.audio) return;
+
         const audio = new Audio('./TBRS.mp3');
         audio.preload = 'auto';
+        audio.loop = false;
         audio.volume = this.volume;
-        audio.muted = false;
 
         const applyLoopBounds = () => {
           const hasFullTrack = !isNaN(audio.duration) && audio.duration > LOOP_END_SEC;
           const startOffset = hasFullTrack ? LOOP_START_SEC : 0;
-          const endOffset = hasFullTrack
-            ? LOOP_END_SEC
-            : Math.min(LOOP_DURATION_SEC, audio.duration || LOOP_DURATION_SEC);
+          const endOffset = hasFullTrack ? LOOP_END_SEC : audio.duration || 60;
+          this.loopDuration = Math.max(1, endOffset - startOffset);
 
-          if (startOffset > 0 && audio.currentTime < startOffset) {
+          if (hasFullTrack && (audio.currentTime < startOffset || audio.currentTime >= endOffset)) {
             audio.currentTime = startOffset;
           }
 
           audio.ontimeupdate = () => {
-            if (audio.currentTime >= endOffset - 0.15) {
+            if (audio.currentTime >= endOffset - 0.08) {
               audio.currentTime = startOffset;
+              if (this.isPlaying) {
+                audio.play().catch(() => {});
+              }
             }
           };
 
           audio.onended = () => {
             audio.currentTime = startOffset;
-            audio.play().catch(() => {});
+            if (this.isPlaying) {
+              audio.play().catch(() => {});
+            }
           };
         };
 
@@ -984,7 +1021,17 @@
         }
       });
 
+      const [actorPhotoMap, setActorPhotoMap] = useState(() => {
+        try {
+          const cached = localStorage.getItem('tbr_doomsday_actors_v1');
+          return cached ? JSON.parse(cached) : {};
+        } catch {
+          return {};
+        }
+      });
+
       const [selectedItem, setSelectedItem] = useState(null);
+      const [showGuidePopup, setShowGuidePopup] = useState(false);
       const [toastMsg, setToastMsg] = useState('');
       const [quizIndex, setQuizIndex] = useState(0);
       const [quizScore, setQuizScore] = useState(0);
@@ -1081,11 +1128,54 @@
         };
       }, [posterMap]);
 
+      // Fetch Actor Portraits from Wikipedia REST API
       useEffect(() => {
-        try {
-          localStorage.setItem('tbr_doomsday_watched_v1', JSON.stringify([...watchedIds]));
-        } catch {}
-      }, [watchedIds]);
+        const allActors = [
+          DOOM_ACTOR,
+          ...FACTIONS_DATA.flatMap((f) => f.members),
+        ];
+        const missingActors = allActors.filter((a) => !actorPhotoMap[a.wiki]);
+        if (missingActors.length === 0) return;
+
+        let cancelled = false;
+        (async () => {
+          const updates = {};
+          await Promise.allSettled(
+            missingActors.map(async (person) => {
+              try {
+                const res = await fetch(
+                  `https://en.wikipedia.org/api/rest_v1/page/summary/${person.wiki}`,
+                  { headers: { Accept: 'application/json' } }
+                );
+                if (!res.ok) return;
+                const data = await res.json();
+                const rawUrl =
+                  (data.thumbnail && data.thumbnail.source) ||
+                  (data.originalimage && data.originalimage.source);
+                if (rawUrl) {
+                  updates[person.wiki] = rawUrl.replace(/\/(\d+)px-/, '/240px-');
+                }
+              } catch {
+                // Keep initials avatar fallback
+              }
+            })
+          );
+
+          if (!cancelled && Object.keys(updates).length > 0) {
+            setActorPhotoMap((prev) => {
+              const merged = { ...prev, ...updates };
+              try {
+                localStorage.setItem('tbr_doomsday_actors_v1', JSON.stringify(merged));
+              } catch {}
+              return merged;
+            });
+          }
+        })();
+
+        return () => {
+          cancelled = true;
+        };
+      }, [actorPhotoMap]);
 
       const showToast = useCallback((msg) => {
         setToastMsg(msg);
@@ -1100,7 +1190,10 @@
         if (isMusicPlaying) {
           engine.pause();
         } else {
-          await engine.play();
+          const ok = await engine.play();
+          if (ok) {
+            showToast('Memutar TBRS.mp3 (Loop 01:40 – 02:40)');
+          }
         }
       };
 
@@ -1126,6 +1219,7 @@
 
       const handleEnterDashboard = async () => {
         setHasEntered(true);
+        setShowGuidePopup(true);
         const engine = audioEngineRef.current;
         if (engine && !engine.isPlaying) {
           await engine.play();
@@ -1249,55 +1343,48 @@
                         onClick={() => setActiveTab(tab.id)}
                         className={`relative px-4 py-1.5 rounded-full text-xs sm:text-sm transition-colors whitespace-nowrap cursor-pointer ${
                           active
-                            ? 'text-white font-semibold'
+                            ? 'text-white font-semibold bg-white/15'
                             : 'text-slate-400 hover:text-white font-medium'
                         }`}
                       >
-                        {active && (
-                          <motion.span
-                            layoutId="activeNavPill"
-                            transition={{ type: 'spring', stiffness: 360, damping: 28 }}
-                            className="absolute inset-0 rounded-full bg-white/15"
-                          />
-                        )}
-                        <span className="relative z-10">{tab.label}</span>
+                        {tab.label}
                       </button>
                     );
                   })}
                 </div>
 
-                {/* Search Toggle Button */}
                 <button
                   onClick={() => setSearchOpen((v) => !v)}
                   aria-label="Cari film atau serial"
-                  className="ml-1.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center flex-shrink-0 transition-colors text-xs cursor-pointer"
+                  className="ml-1.5 w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center flex-shrink-0 transition-colors cursor-pointer"
                 >
                   🔍
                 </button>
               </nav>
 
-              {/* Right Controls: Endgame 60s Loop Player + Custom MP3 Loader + Watched Count */}
-              <div className="order-2 lg:order-3 flex items-center gap-2">
+              {/* Right Controls: TBRS.mp3 Mini Player + Guide + Watched Counter */}
+              <div className="order-2 lg:order-3 flex items-center gap-2 sm:gap-2.5">
                 <div className="flex items-center gap-2 px-3 py-1.5 rounded-full bg-[#0B0F15]/90 border border-white/15 shadow-lg">
                   <button
                     onClick={handleToggleMusic}
-                    title={isMusicPlaying ? 'Jeda Backsound' : 'Putar Backsound'}
-                    className="w-7 h-7 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 flex items-center justify-center text-xs font-bold cursor-pointer"
+                    title={isMusicPlaying ? 'Jeda TBRS.mp3' : 'Putar TBRS.mp3'}
+                    className="w-7 h-7 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 flex items-center justify-center text-xs font-bold transition-transform active:scale-95 cursor-pointer"
                   >
-                    {isMusicPlaying ? '⏸' : '▶'}
+                    {isMusicPlaying ? '❚❚' : '▶'}
                   </button>
 
-                  <div className="hidden sm:flex flex-col min-w-[96px]">
-                    <span className="text-[10px] font-bold text-white truncate max-w-[110px]">
-                      TBRS Sound
+                  <div className="hidden sm:flex flex-col min-w-[92px]">
+                    <span className="text-[10px] font-bold text-white truncate">
+                      TBRS • 01:40–02:40
                     </span>
-                    <span className="text-[9px] font-mono text-emerald-300">
+                    <span className="text-[9px] font-mono text-slate-400">
                       {formatSeconds(loopElapsed)} / 01:00
                     </span>
                   </div>
 
                   <button
                     onClick={handleToggleMute}
+                    aria-label="Mute atau Unmute"
                     className="text-xs text-slate-300 hover:text-white p-1 cursor-pointer"
                   >
                     {isMuted || volume === 0 ? '🔇' : '🔊'}
@@ -1309,9 +1396,18 @@
                     step="0.05"
                     value={isMuted ? 0 : volume}
                     onChange={handleVolumeChange}
+                    aria-label="Volume Backsound"
                     className="hidden md:block w-14 accent-emerald-400 cursor-pointer h-1 bg-white/20 rounded-lg"
                   />
                 </div>
+
+                <button
+                  onClick={() => setShowGuidePopup(true)}
+                  title="Panduan Memahami Alur Cerita"
+                  className="px-3.5 py-2 rounded-full bg-emerald-500/15 hover:bg-emerald-500/25 border border-emerald-400/35 text-xs font-semibold text-emerald-300 cursor-pointer transition-colors"
+                >
+                  📖 Panduan
+                </button>
 
                 <button
                   onClick={() => {
@@ -1381,17 +1477,17 @@
                     onClick={() => setActiveTab('factions')}
                     className="lg:col-span-7 relative overflow-hidden rounded-[22px] border border-white/15 cursor-pointer min-h-[210px] p-6 sm:p-7 flex flex-col justify-between bg-gradient-to-r from-[#2D4D6E] via-[#274663] to-[#1A354D] shadow-xl"
                   >
-                    <div className="max-w-[320px]">
+                    <div className="max-w-[340px]">
                       <h2 className="text-2xl sm:text-[28px] font-bold text-white leading-[1.16] mb-2">
-                        4 Faksi &amp; Ancaman Victor Von Doom
+                        4 Faksi, Aktor &amp; Victor Von Doom
                       </h2>
                       <p className="text-xs sm:text-sm text-slate-200/85 leading-relaxed">
-                        Peta aliansi Avengers, New Avengers, Fantastic Four, dan X-Men saat Incursion terjadi.
+                        Kenali wajah para aktor &amp; karakter dari Avengers, New Avengers, Fantastic Four, hingga X-Men.
                       </p>
                     </div>
                     <div className="mt-5 flex flex-wrap items-center gap-2.5">
                       <span className="inline-flex items-center gap-2 px-4 py-2 rounded-full bg-[#0B0F15]/90 text-white text-xs font-semibold border border-white/15">
-                        🛡️ Bedah 4 Faksi
+                        🛡️ Lihat Aktor &amp; 4 Faksi
                       </span>
                       <button
                         onClick={(e) => {
@@ -1437,7 +1533,7 @@
                   </div>
                 </section>
 
-                {/* Poster Grid */}
+                {/* Poster Grid Header */}
                 <section>
                   <div className="flex flex-wrap items-center justify-between gap-3 mb-5">
                     <div className="flex items-center gap-3">
@@ -1452,7 +1548,9 @@
                     <div className="flex items-center bg-[#0B0F15]/95 border border-white/15 rounded-full p-1 shadow-md">
                       <button
                         onClick={() =>
-                          setSortMode((m) => (m === 'chronological' ? 'priority' : 'chronological'))
+                          setSortMode((m) =>
+                            m === 'chronological' ? 'priority' : 'chronological'
+                          )
                         }
                         className="px-3 py-1 rounded-full text-xs font-medium text-slate-200 hover:bg-white/10 cursor-pointer"
                       >
@@ -1468,48 +1566,128 @@
                     </div>
                   </div>
 
-                  <motion.div
-                    layout
-                    className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5"
-                  >
-                    <AnimatePresence mode="popLayout">
-                      {filteredTitles.map((item, idx) => (
-                        <PosterCard
-                          key={item.id}
-                          item={item}
-                          index={idx}
-                          posterUrl={posterMap[item.id]}
-                          isWatched={watchedIds.has(item.id)}
-                          onToggleWatch={toggleWatchItem}
-                          onSelect={setSelectedItem}
-                        />
-                      ))}
-                    </AnimatePresence>
-                  </motion.div>
+                  {/* 6-Column Animated Poster Grid */}
+                  {filteredTitles.length === 0 ? (
+                    <div className="rounded-2xl bg-white/[0.06] border border-white/15 p-10 text-center">
+                      <p className="text-lg font-bold text-white mb-1.5">
+                        Tidak ada judul yang sesuai
+                      </p>
+                      <p className="text-xs sm:text-sm text-slate-300 mb-4">
+                        Coba pilih kategori lain atau atur ulang kata kunci pencarian Anda.
+                      </p>
+                      <button
+                        onClick={() => {
+                          setActiveCategory('all');
+                          setSearchQuery('');
+                        }}
+                        className="px-4 py-2 rounded-full bg-white text-slate-950 text-xs font-bold cursor-pointer"
+                      >
+                        Tampilkan Semua (14)
+                      </button>
+                    </div>
+                  ) : (
+                    <motion.div
+                      layout="position"
+                      className="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-4 lg:grid-cols-6 gap-4 sm:gap-5"
+                    >
+                      <AnimatePresence mode="popLayout">
+                        {filteredTitles.map((item, idx) => (
+                          <PosterCard
+                            key={item.id}
+                            item={item}
+                            index={idx}
+                            posterUrl={posterMap[item.id]}
+                            isWatched={watchedIds.has(item.id)}
+                            onToggleWatch={toggleWatchItem}
+                            onSelect={setSelectedItem}
+                          />
+                        ))}
+                      </AnimatePresence>
+                    </motion.div>
+                  )}
                 </section>
               </main>
             )}
 
-            {/* Factions Tab */}
+            {/* Factions & Cast Portraits Tab */}
             {activeTab === 'factions' && (
-              <section className="space-y-6">
-                <div className="rounded-[22px] bg-gradient-to-r from-[#0B2922] via-[#10262A] to-[#131C26] border border-emerald-400/30 p-6 sm:p-7">
-                  <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-[11px] mb-2">
-                    ANTAGONIS UTAMA • LATVERIA / EARTH-828
-                  </span>
-                  <h3 className="text-2xl sm:text-3xl font-bold text-white mb-2">
-                    Victor Von Doom (Doctor Doom)
-                  </h3>
-                  <p className="text-sm text-slate-200/90 leading-relaxed max-w-3xl">
-                    Ilmuwan jenius sekaligus penguasa Latveria yang memadukan sains tingkat tinggi dan sihir kuno. Menyadari bahwa tabrakan antar-semesta (Incursion) tak terhindarkan, Doom bergerak merebut kendali pohon Multiverse milik Loki.
+              <section>
+                <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                  <div>
+                    <span className="font-mono text-xs uppercase tracking-widest text-emerald-400">
+                      PETA KONFLIK &amp; DAFTAR AKTOR
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-1">
+                      4 Faksi Utama, Wajah Pemeran &amp; Victor Von Doom
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-md">
+                    Kenali para aktor dan karakter dari empat kubu realitas yang akan berhadapan di Avengers: Doomsday.
                   </p>
                 </div>
 
+                {/* Victor Von Doom + Robert Downey Jr. Spotlight */}
+                <div className="rounded-[22px] bg-gradient-to-r from-[#0B2922] via-[#10262A] to-[#131C26] border border-emerald-400/30 p-6 sm:p-7 mb-6 flex flex-col lg:flex-row items-start lg:items-center justify-between gap-6">
+                  <div className="flex flex-col sm:flex-row items-start sm:items-center gap-5 max-w-2xl">
+                    {/* Robert Downey Jr. Portrait */}
+                    <div className="relative w-20 h-20 sm:w-24 sm:h-24 rounded-2xl overflow-hidden bg-emerald-950 border-2 border-emerald-400/60 shadow-[0_0_28px_rgba(16,185,129,0.35)] flex-shrink-0 flex items-center justify-center">
+                      {actorPhotoMap[DOOM_ACTOR.wiki] ? (
+                        <img
+                          src={actorPhotoMap[DOOM_ACTOR.wiki]}
+                          alt={DOOM_ACTOR.actor}
+                          loading="lazy"
+                          referrerPolicy="no-referrer"
+                          onError={(e) => {
+                            e.currentTarget.style.display = 'none';
+                          }}
+                          className="w-full h-full object-cover object-top"
+                        />
+                      ) : (
+                        <span className="font-mono text-lg font-extrabold text-emerald-300">
+                          RDJ
+                        </span>
+                      )}
+                    </div>
+
+                    <div className="space-y-2">
+                      <div className="flex flex-wrap items-center gap-2">
+                        <span className="inline-block px-3 py-1 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-[11px]">
+                          ANTAGONIS UTAMA • LATVERIA
+                        </span>
+                        <span className="inline-block px-3 py-1 rounded-full bg-white/10 border border-white/15 text-white font-mono text-[11px]">
+                          Pemeran: {DOOM_ACTOR.actor}
+                        </span>
+                      </div>
+                      <h3 className="text-2xl sm:text-3xl font-bold text-white">
+                        {DOOM_ACTOR.character} (Doctor Doom)
+                      </h3>
+                      <p className="text-sm text-slate-200/90 leading-relaxed">
+                        Ilmuwan jenius sekaligus penguasa Latveria yang memadukan sains tingkat tinggi dan sihir kuno. Menyadari bahwa tabrakan antar-semesta (<strong className="text-emerald-300 font-semibold">Incursion</strong>) tak terhindarkan, Doom bergerak merebut kendali Multiverse.
+                      </p>
+                    </div>
+                  </div>
+
+                  <div className="grid grid-cols-2 gap-3 w-full lg:w-auto flex-shrink-0">
+                    <div className="rounded-2xl bg-black/35 border border-white/10 p-4">
+                      <div className="font-mono text-[11px] text-slate-400">TARGET UTAMA</div>
+                      <div className="text-sm font-bold text-white mt-1">Tahta Yggdrasil Loki</div>
+                    </div>
+                    <div className="rounded-2xl bg-black/35 border border-white/10 p-4">
+                      <div className="font-mono text-[11px] text-slate-400">RIVAL ABADI</div>
+                      <div className="text-sm font-bold text-emerald-300 mt-1">Reed Richards</div>
+                    </div>
+                  </div>
+                </div>
+
+                {/* 4 Factions Grid with Actor Faces */}
                 <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
-                  {FACTIONS_DATA.map((f) => (
-                    <article
+                  {FACTIONS_DATA.map((f, idx) => (
+                    <motion.article
                       key={f.name}
-                      className={`rounded-[22px] bg-gradient-to-br ${f.gradient} border p-6 flex flex-col justify-between gap-4`}
+                      initial={{ opacity: 0, y: 16 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      transition={{ delay: idx * 0.06 }}
+                      className={`gpu-60fps rounded-[22px] bg-gradient-to-br ${f.gradient} border p-6 flex flex-col justify-between gap-4`}
                     >
                       <div>
                         <div className="flex items-center justify-between gap-2 mb-2">
@@ -1518,28 +1696,64 @@
                           </span>
                           <span className="font-mono text-[11px] text-slate-300">{f.role}</span>
                         </div>
-                        <h3 className="text-xl font-bold text-white mb-2">{f.name}</h3>
+                        <h3 className="text-xl sm:text-2xl font-bold text-white mb-2.5">{f.name}</h3>
                         <p className="text-xs sm:text-sm text-slate-200/90 leading-relaxed mb-4">
                           {f.summary}
                         </p>
-                        <div className="flex flex-wrap gap-1.5">
-                          {f.members.map((m) => (
-                            <span
-                              key={m}
-                              className="px-2.5 py-1 rounded-full bg-black/35 border border-white/10 text-xs text-slate-100"
-                            >
-                              {m}
-                            </span>
-                          ))}
+
+                        {/* Actor Faces & Character Cards */}
+                        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2.5 mb-4">
+                          {f.members.map((m) => {
+                            const photoUrl = actorPhotoMap[m.wiki];
+                            const initials = m.actor
+                              .split(' ')
+                              .map((part) => part[0])
+                              .slice(0, 2)
+                              .join('');
+                            return (
+                              <motion.div
+                                key={m.character}
+                                whileHover={{ y: -3, scale: 1.02 }}
+                                className="gpu-60fps flex items-center gap-2.5 p-2 rounded-2xl bg-black/40 border border-white/10 hover:border-white/25 transition-colors"
+                              >
+                                <div className="relative w-11 h-11 rounded-full overflow-hidden bg-slate-800 border border-white/20 flex-shrink-0 flex items-center justify-center">
+                                  <span className="font-mono text-[11px] font-bold text-slate-300">
+                                    {initials}
+                                  </span>
+                                  {photoUrl && (
+                                    <img
+                                      src={photoUrl}
+                                      alt={`${m.actor} sebagai ${m.character}`}
+                                      loading="lazy"
+                                      referrerPolicy="no-referrer"
+                                      onError={(e) => {
+                                        e.currentTarget.style.display = 'none';
+                                      }}
+                                      className="absolute inset-0 w-full h-full object-cover object-top"
+                                    />
+                                  )}
+                                </div>
+                                <div className="min-w-0">
+                                  <div className="text-xs font-bold text-white truncate">
+                                    {m.character}
+                                  </div>
+                                  <div className="text-[10px] text-slate-300 truncate">
+                                    {m.actor}
+                                  </div>
+                                </div>
+                              </motion.div>
+                            );
+                          })}
                         </div>
                       </div>
+
                       <div className="pt-3.5 border-t border-white/10">
                         <span className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 block mb-1">
                           Objektif Utama
                         </span>
-                        <p className="text-xs text-white/90">{f.mission}</p>
+                        <p className="text-xs text-white/90 leading-relaxed">{f.mission}</p>
                       </div>
-                    </article>
+                    </motion.article>
                   ))}
                 </div>
               </section>
@@ -1547,140 +1761,300 @@
 
             {/* Post-Credits Tab */}
             {activeTab === 'postcredits' && (
-              <section className="space-y-3.5">
-                {POSTCREDITS_TIMELINE.map((pc, i) => (
-                  <details
-                    key={pc.headline}
-                    open={i === 0}
-                    className="rounded-[20px] bg-white/[0.07] border border-white/15 overflow-hidden"
-                  >
-                    <summary className="list-none cursor-pointer p-5 flex items-center justify-between gap-4">
-                      <div>
-                        <div className="font-mono text-[11px] text-amber-300">
-                          0{i + 1} • {pc.type} • {pc.film}
+              <section>
+                <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
+                  <div>
+                    <span className="font-mono text-xs uppercase tracking-widest text-amber-400">
+                      PETUNJUK AKHIR FILM
+                    </span>
+                    <h2 className="text-2xl sm:text-3xl font-bold text-white tracking-tight mt-1">
+                      Linimasa Adegan Mid &amp; Post-Credits Krusial
+                    </h2>
+                  </div>
+                  <p className="text-xs sm:text-sm text-slate-300 max-w-md">
+                    Rangkaian adegan tersembunyi yang membangun jembatan cerita menuju Avengers: Doomsday.
+                  </p>
+                </div>
+
+                <div className="space-y-3.5">
+                  {POSTCREDITS_TIMELINE.map((pc, i) => (
+                    <details
+                      key={pc.headline}
+                      open={i === 0}
+                      className="group rounded-[20px] bg-white/[0.07] hover:bg-white/[0.11] border border-white/15 transition-colors overflow-hidden"
+                    >
+                      <summary className="list-none cursor-pointer p-5 flex items-center justify-between gap-4">
+                        <div className="flex items-center gap-3.5 min-w-0">
+                          <span className="w-8 h-8 rounded-full bg-[#0B0F15] border border-white/15 flex items-center justify-center font-mono text-xs font-bold text-amber-300 flex-shrink-0">
+                            0{i + 1}
+                          </span>
+                          <div className="min-w-0">
+                            <div className="flex items-center gap-2 font-mono text-[11px] text-slate-300">
+                              <span className="text-amber-300 font-semibold">{pc.type}</span>
+                              <span>•</span>
+                              <span className="truncate">{pc.film}</span>
+                            </div>
+                            <h3 className="text-base sm:text-lg font-bold text-white truncate mt-0.5">
+                              {pc.headline}
+                            </h3>
+                          </div>
                         </div>
-                        <h3 className="text-base sm:text-lg font-bold text-white mt-0.5">
-                          {pc.headline}
-                        </h3>
+                        <span className="w-8 h-8 rounded-full bg-white/10 flex items-center justify-center text-white flex-shrink-0 transition-transform group-open:rotate-180">
+                          ▾
+                        </span>
+                      </summary>
+                      <div className="px-5 pb-5 pt-2 text-xs sm:text-sm text-slate-200 leading-relaxed border-t border-white/10">
+                        {pc.detail}
                       </div>
-                      <span className="text-xs font-mono text-slate-300">▼</span>
-                    </summary>
-                    <div className="px-5 pb-5 pt-2 text-xs sm:text-sm text-slate-200 leading-relaxed border-t border-white/10">
-                      {pc.detail}
-                    </div>
-                  </details>
-                ))}
+                    </details>
+                  ))}
+                </div>
               </section>
             )}
 
-            {/* Quiz Tab */}
+            {/* Lore Quiz Tab */}
             {activeTab === 'quiz' && (
-              <section className="max-w-3xl mx-auto rounded-[24px] bg-white/[0.07] border border-white/15 p-6 sm:p-8">
-                {quizIndex >= QUIZ_DATA.length ? (
-                  <div className="text-center space-y-4">
-                    <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-mono text-xl font-bold text-emerald-300">
-                      {quizScore}/{QUIZ_DATA.length}
+              <section>
+                <div className="max-w-3xl mx-auto rounded-[24px] bg-white/[0.07] border border-white/15 overflow-hidden shadow-xl">
+                  <div className="px-6 py-5 bg-[#0B0F15]/85 border-b border-white/10 flex items-center justify-between">
+                    <div>
+                      <span className="font-mono text-[11px] uppercase tracking-widest text-emerald-400">
+                        SIMULASI TVA
+                      </span>
+                      <h2 className="text-xl sm:text-2xl font-bold text-white mt-0.5">
+                        Uji Kesiapan Lore Multiverse
+                      </h2>
                     </div>
-                    <h3 className="text-2xl font-bold text-white">Kuis Selesai!</h3>
-                    <p className="text-sm text-slate-300">
-                      Skor Anda: {quizScore} dari {QUIZ_DATA.length} pertanyaan.
-                    </p>
-                    <button
-                      onClick={() => {
-                        setQuizIndex(0);
-                        setQuizScore(0);
-                        setQuizSelected(null);
-                      }}
-                      className="px-5 py-2.5 rounded-full bg-white text-slate-950 text-xs font-bold cursor-pointer"
-                    >
-                      Ulangi Kuis
-                    </button>
+                    <span className="font-mono text-xs px-3 py-1 rounded-full bg-white/10 text-slate-200 border border-white/10">
+                      {quizIndex >= QUIZ_DATA.length
+                        ? 'Selesai'
+                        : `${quizIndex + 1} / ${QUIZ_DATA.length}`}
+                    </span>
                   </div>
-                ) : (
-                  <div>
-                    <div className="font-mono text-xs text-emerald-300 mb-2">
-                      PERTANYAAN {quizIndex + 1} / {QUIZ_DATA.length}
-                    </div>
-                    <h3 className="text-lg sm:text-xl font-bold text-white mb-5">
-                      {QUIZ_DATA[quizIndex].q}
-                    </h3>
-                    <div className="space-y-2.5">
-                      {QUIZ_DATA[quizIndex].options.map((opt, idx) => {
-                        const answered = quizSelected !== null;
-                        const isCorrect = idx === QUIZ_DATA[quizIndex].correct;
-                        const isChosen = idx === quizSelected;
-                        let styleClass =
-                          'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white';
-                        if (answered) {
-                          if (isCorrect) styleClass = 'bg-emerald-500/20 border-emerald-400 text-white';
-                          else if (isChosen) styleClass = 'bg-rose-500/20 border-rose-400 text-white';
-                          else styleClass = 'bg-white/[0.03] border-white/10 text-slate-400 opacity-60';
-                        }
-                        return (
-                          <button
-                            key={opt}
-                            disabled={answered}
-                            onClick={() => {
-                              setQuizSelected(idx);
-                              if (idx === QUIZ_DATA[quizIndex].correct) setQuizScore((s) => s + 1);
-                            }}
-                            className={`w-full text-left p-4 rounded-2xl border ${styleClass} text-xs sm:text-sm font-medium cursor-pointer`}
-                          >
-                            {String.fromCharCode(65 + idx)}. {opt}
-                          </button>
-                        );
-                      })}
-                    </div>
-                    {quizSelected !== null && (
-                      <div className="mt-5">
-                        <div className="p-4 rounded-2xl bg-black/35 border border-white/10 text-xs sm:text-sm text-slate-200">
-                          {QUIZ_DATA[quizIndex].info}
+
+                  <div className="p-6 sm:p-8">
+                    {quizIndex >= QUIZ_DATA.length ? (
+                      <div className="text-center py-4 space-y-4">
+                        <div className="inline-flex items-center justify-center w-16 h-16 rounded-full bg-emerald-500/20 border border-emerald-400/40 font-mono text-xl font-bold text-emerald-300">
+                          {quizScore}/{QUIZ_DATA.length}
                         </div>
-                        <div className="mt-4 flex justify-end">
+                        <h3 className="text-2xl sm:text-3xl font-bold text-white">
+                          {quizScore === QUIZ_DATA.length
+                            ? 'The Watcher Tertinggi (100% Siap)'
+                            : quizScore >= 4
+                            ? 'Agen Senior Multiverse'
+                            : 'Pengamat Baru TVA'}
+                        </h3>
+                        <p className="text-xs sm:text-sm text-slate-300 max-w-md mx-auto">
+                          Anda menjawab benar {quizScore} dari {QUIZ_DATA.length} pertanyaan kunci seputar Multiverse Saga.
+                        </p>
+                        <div className="pt-3 flex items-center justify-center gap-3">
                           <button
                             onClick={() => {
-                              setQuizIndex((i) => i + 1);
+                              setQuizIndex(0);
+                              setQuizScore(0);
                               setQuizSelected(null);
                             }}
                             className="px-5 py-2.5 rounded-full bg-white text-slate-950 text-xs font-bold cursor-pointer"
                           >
-                            {quizIndex === QUIZ_DATA.length - 1 ? 'Lihat Hasil' : 'Lanjut →'}
+                            Ulangi Kuis
+                          </button>
+                          <button
+                            onClick={() => setActiveTab('watchlist')}
+                            className="px-5 py-2.5 rounded-full bg-white/10 text-white text-xs font-semibold border border-white/15 cursor-pointer"
+                          >
+                            Ke Daftar Tonton
                           </button>
                         </div>
                       </div>
+                    ) : (
+                      <div>
+                        <h3 className="text-lg sm:text-xl font-bold text-white leading-snug mb-5">
+                          {QUIZ_DATA[quizIndex].q}
+                        </h3>
+                        <div className="space-y-2.5">
+                          {QUIZ_DATA[quizIndex].options.map((opt, idx) => {
+                            const answered = quizSelected !== null;
+                            const isCorrect = idx === QUIZ_DATA[quizIndex].correct;
+                            const isChosen = idx === quizSelected;
+
+                            let styleClass =
+                              'bg-white/[0.06] hover:bg-white/[0.12] border-white/15 text-white';
+                            if (answered) {
+                              if (isCorrect) {
+                                styleClass = 'bg-emerald-500/20 border-emerald-400 text-white';
+                              } else if (isChosen) {
+                                styleClass = 'bg-rose-500/20 border-rose-400 text-white';
+                              } else {
+                                styleClass =
+                                  'bg-white/[0.03] border-white/10 text-slate-400 opacity-60';
+                              }
+                            }
+
+                            return (
+                              <button
+                                key={opt}
+                                disabled={answered}
+                                onClick={() => {
+                                  setQuizSelected(idx);
+                                  if (idx === QUIZ_DATA[quizIndex].correct) {
+                                    setQuizScore((s) => s + 1);
+                                  }
+                                }}
+                                className={`w-full text-left p-4 rounded-2xl border ${styleClass} flex items-center gap-3 text-xs sm:text-sm font-medium transition-all cursor-pointer`}
+                              >
+                                <span className="w-6 h-6 rounded-full bg-black/40 border border-white/15 flex items-center justify-center font-mono text-xs flex-shrink-0">
+                                  {String.fromCharCode(65 + idx)}
+                                </span>
+                                <span>{opt}</span>
+                              </button>
+                            );
+                          })}
+                        </div>
+
+                        {quizSelected !== null && (
+                          <div className="mt-5">
+                            <div className="p-4 rounded-2xl bg-black/35 border border-white/10 text-xs sm:text-sm text-slate-200 leading-relaxed">
+                              <strong className="text-emerald-300 block mb-1">
+                                {quizSelected === QUIZ_DATA[quizIndex].correct
+                                  ? 'Jawaban Tepat!'
+                                  : 'Penjelasan:'}
+                              </strong>
+                              {QUIZ_DATA[quizIndex].info}
+                            </div>
+                            <div className="mt-4 flex justify-end">
+                              <button
+                                onClick={() => {
+                                  setQuizIndex((i) => i + 1);
+                                  setQuizSelected(null);
+                                }}
+                                className="px-5 py-2.5 rounded-full bg-white text-slate-950 text-xs font-bold cursor-pointer"
+                              >
+                                {quizIndex === QUIZ_DATA.length - 1 ? 'Lihat Hasil' : 'Lanjut →'}
+                              </button>
+                            </div>
+                          </div>
+                        )}
+                      </div>
                     )}
                   </div>
-                )}
+                </div>
               </section>
             )}
 
+            {/* Footer */}
             <footer className="mt-10 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
-              <span>Doomsday.id — TBR Road to Doomsday (Desember 2026)</span>
+              <span>Doomsday.id — Acara Nobar Transaction Banking Retail (Desember 2026)</span>
               <span className="font-mono text-[11px]">
-                Endgame Backsound Loop (01:40 – 02:40) • Progres Tersimpan Otomatis
+                TBRS.mp3 Loop 01:40–02:40 • Progres Tersimpan Otomatis
               </span>
             </footer>
           </motion.div>
 
-          {/* Detail Modal */}
+          {/* Beginner Welcome Guide Popup */}
           <AnimatePresence>
-            {selectedItem && (
+            {hasEntered && showGuidePopup && (
               <motion.div
+                key="beginner-guide-modal"
                 initial={{ opacity: 0 }}
                 animate={{ opacity: 1 }}
                 exit={{ opacity: 0 }}
-                onClick={() => setSelectedItem(null)}
+                onClick={() => setShowGuidePopup(false)}
                 className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
               >
                 <motion.div
                   initial={{ opacity: 0, scale: 0.94, y: 16 }}
                   animate={{ opacity: 1, scale: 1, y: 0 }}
                   exit={{ opacity: 0, scale: 0.94, y: 16 }}
+                  transition={{ duration: 0.25 }}
                   onClick={(e) => e.stopPropagation()}
-                  className="w-full max-w-2xl rounded-[26px] bg-[#131C26]/95 border border-white/20 shadow-2xl overflow-hidden grid grid-cols-1 sm:grid-cols-12"
+                  className="gpu-60fps w-full max-w-xl rounded-[26px] bg-[#111923]/95 border border-emerald-400/30 shadow-2xl p-6 sm:p-7"
                 >
+                  <div className="flex items-start justify-between gap-3 mb-4">
+                    <div>
+                      <span className="inline-block px-3 py-0.5 rounded-full bg-emerald-500/15 border border-emerald-400/30 text-emerald-300 font-mono text-[10px] uppercase tracking-wider mb-1.5">
+                        Catatan Pemula • Acara Nobar TBR
+                      </span>
+                      <h3 className="text-xl sm:text-2xl font-bold text-white">
+                        Cara Mudah Memahami Alur Cerita
+                      </h3>
+                    </div>
+                    <button
+                      onClick={() => setShowGuidePopup(false)}
+                      aria-label="Tutup panduan"
+                      className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm cursor-pointer"
+                    >
+                      ✕
+                    </button>
+                  </div>
+
+                  <p className="text-xs sm:text-sm text-slate-200 leading-relaxed mb-4">
+                    Baru mengikuti cerita Marvel atau belum sempat menonton semua film/serialnya? Ikuti langkah singkat ini agar tetap nyambung saat nobar:
+                  </p>
+
+                  <div className="space-y-2.5 mb-5 text-xs sm:text-sm">
+                    <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/10">
+                      <strong className="text-emerald-300 block mb-0.5">
+                        1. Fokus ke Film &amp; Serial Berlabel &ldquo;WAJIB&rdquo;
+                      </strong>
+                      <span className="text-slate-300">
+                        Klik filter <strong>⭐ Wajib Tonton</strong> agar tidak kewalahan. Fokuskan perhatian pada <em>Avengers: Endgame</em>, <em>Loki (Musim 1 &amp; 2)</em>, <em>Multiverse of Madness</em>, <em>Thunderbolts*</em>, dan <em>The Fantastic Four: First Steps</em>.
+                      </span>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/10">
+                      <strong className="text-sky-300 block mb-0.5">
+                        2. Pahami Istilah Kunci: &ldquo;Multiverse&rdquo; &amp; &ldquo;Incursion&rdquo;
+                      </strong>
+                      <span className="text-slate-300">
+                        <strong>Multiverse</strong> adalah semesta paralel (seperti Earth-616 dan Earth-828). <strong>Incursion</strong> adalah tabrakan dua semesta yang bisa menghancurkan dunia—inilah konflik besar yang dimanfaatkan Victor Von Doom.
+                      </span>
+                    </div>
+                    <div className="p-3.5 rounded-2xl bg-white/[0.06] border border-white/10">
+                      <strong className="text-amber-300 block mb-0.5">
+                        3. Klik Poster untuk Baca Ringkasan &amp; Cek Menu Faksi
+                      </strong>
+                      <span className="text-slate-300">
+                        Klik salah satu poster untuk membaca koneksi langsungnya ke <em>Avengers: Doomsday</em>, lalu buka tab <strong>Faksi</strong> untuk melihat wajah para aktor dan pembagian timnya.
+                      </span>
+                    </div>
+                  </div>
+
+                  <div className="flex flex-wrap items-center justify-end gap-2.5 pt-2 border-t border-white/10">
+                    <button
+                      onClick={() => {
+                        setActiveTab('watchlist');
+                        setActiveCategory('wajib');
+                        setShowGuidePopup(false);
+                      }}
+                      className="px-4 py-2.5 rounded-full bg-white/10 hover:bg-white/15 border border-white/15 text-xs font-semibold text-white cursor-pointer"
+                    >
+                      ⭐ Lihat Wajib Tonton
+                    </button>
+                    <button
+                      onClick={() => setShowGuidePopup(false)}
+                      className="px-5 py-2.5 rounded-full bg-emerald-400 hover:bg-emerald-300 text-slate-950 text-xs font-extrabold cursor-pointer"
+                    >
+                      Mengerti, Mulai Jelajah
+                    </button>
+                  </div>
+                </motion.div>
+              </motion.div>
+            )}
+          </AnimatePresence>
+
+          {/* Detail Modal */}
+          {selectedItem && (
+            <div
+              onClick={() => setSelectedItem(null)}
+              className="fixed inset-0 z-50 bg-black/75 backdrop-blur-md flex items-center justify-center p-4"
+            >
+              <div
+                onClick={(e) => e.stopPropagation()}
+                className="w-full max-w-2xl rounded-[26px] bg-[#131C26]/95 border border-white/20 shadow-2xl overflow-hidden"
+              >
+                <div className="grid grid-cols-1 sm:grid-cols-12">
                   <div
-                    className="sm:col-span-5 relative min-h-[260px] flex items-center justify-center"
+                    className="sm:col-span-5 relative min-h-[260px] overflow-hidden flex items-center justify-center"
                     style={{
                       background: `linear-gradient(145deg, ${selectedItem.palette[0]}, ${selectedItem.palette[1]})`,
                     }}
@@ -1692,51 +2066,76 @@
                         className="w-full h-full object-cover"
                       />
                     ) : (
-                      <div className="p-6 text-center font-extrabold text-xl text-white">
-                        {selectedItem.shortTitle}
+                      <div className="p-6 text-center">
+                        <div className="font-mono text-xs text-emerald-300 mb-2">
+                          {selectedItem.phase}
+                        </div>
+                        <div className="text-2xl font-extrabold text-white">
+                          {selectedItem.shortTitle}
+                        </div>
                       </div>
                     )}
                   </div>
 
                   <div className="sm:col-span-7 p-6 sm:p-7 flex flex-col justify-between max-h-[85vh] overflow-y-auto">
                     <div>
-                      <div className="flex items-center justify-between mb-3">
-                        <span className="font-mono text-xs text-emerald-300">
-                          {selectedItem.phase} • {selectedItem.year} • ★ {selectedItem.rating}
-                        </span>
+                      <div className="flex items-center justify-between gap-2 mb-3">
+                        <div className="flex items-center gap-2 font-mono text-[11px]">
+                          <span className="px-2.5 py-0.5 rounded-full bg-white/10 text-emerald-300 border border-white/10">
+                            {selectedItem.phase}
+                          </span>
+                          <span className="text-slate-300">{selectedItem.year}</span>
+                          <span className="text-amber-400 font-semibold">
+                            ★ {selectedItem.rating}
+                          </span>
+                        </div>
+
                         <button
                           onClick={() => setSelectedItem(null)}
-                          className="w-8 h-8 rounded-full bg-white/10 text-white text-xs cursor-pointer"
+                          aria-label="Tutup"
+                          className="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center text-sm cursor-pointer"
                         >
                           ✕
                         </button>
                       </div>
-                      <h3 className="text-2xl font-bold text-white mb-1">{selectedItem.title}</h3>
-                      <p className="font-mono text-xs text-slate-400 mb-4">{selectedItem.format}</p>
+
+                      <h3 className="text-2xl font-bold text-white leading-snug mb-1">
+                        {selectedItem.title}
+                      </h3>
+                      <p className="font-mono text-xs text-slate-400 mb-4">
+                        {selectedItem.format}
+                      </p>
+
                       <p className="text-sm text-slate-200/90 leading-relaxed mb-4">
                         {selectedItem.summary}
                       </p>
+
                       <div className="rounded-2xl bg-white/[0.06] border border-emerald-400/25 p-4 mb-4">
-                        <div className="font-mono text-[10px] uppercase text-emerald-300 mb-1">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-emerald-300 mb-1">
                           Koneksi ke Avengers: Doomsday
                         </div>
-                        <p className="text-xs sm:text-sm text-white/95">{selectedItem.connection}</p>
+                        <p className="text-xs sm:text-sm text-white/95 leading-relaxed">
+                          {selectedItem.connection}
+                        </p>
                       </div>
+
                       <div className="rounded-2xl bg-amber-500/10 border border-amber-400/25 p-3.5 mb-5">
-                        <div className="font-mono text-[10px] uppercase text-amber-300 mb-1">
+                        <div className="font-mono text-[10px] uppercase tracking-wider text-amber-300 mb-1">
                           Catatan Post-Credits
                         </div>
-                        <p className="text-xs text-slate-200">{selectedItem.postcredit}</p>
+                        <p className="text-xs text-slate-200 leading-relaxed">
+                          {selectedItem.postcredit}
+                        </p>
                       </div>
                     </div>
 
-                    <div className="flex items-center gap-3 pt-3 border-t border-white/10">
+                    <div className="flex items-center justify-between gap-3 pt-3 border-t border-white/10">
                       <button
                         onClick={() => toggleWatchItem(selectedItem.id)}
-                        className={`flex-1 py-2.5 px-4 rounded-full text-xs font-bold cursor-pointer ${
+                        className={`flex-1 py-2.5 px-4 rounded-full text-xs font-bold flex items-center justify-center gap-2 cursor-pointer transition-colors ${
                           watchedIds.has(selectedItem.id)
                             ? 'bg-emerald-500/20 border border-emerald-400/40 text-emerald-300'
-                            : 'bg-emerald-400 text-slate-950'
+                            : 'bg-emerald-400 hover:bg-emerald-300 text-slate-950'
                         }`}
                       >
                         {watchedIds.has(selectedItem.id)
@@ -1745,31 +2144,24 @@
                       </button>
                       <button
                         onClick={() => setSelectedItem(null)}
-                        className="py-2.5 px-4 rounded-full bg-white/10 text-xs font-semibold text-slate-200 cursor-pointer"
+                        className="py-2.5 px-4 rounded-full bg-white/10 hover:bg-white/15 text-xs font-semibold text-slate-200 cursor-pointer"
                       >
                         Tutup
                       </button>
                     </div>
                   </div>
-                </motion.div>
-              </motion.div>
-            )}
-          </AnimatePresence>
+                </div>
+              </div>
+            </div>
+          )}
 
-          {/* Toast */}
-          <AnimatePresence>
-            {toastMsg && (
-              <motion.div
-                initial={{ opacity: 0, y: 16 }}
-                animate={{ opacity: 1, y: 0 }}
-                exit={{ opacity: 0, y: 16 }}
-                className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full bg-[#0B0F15]/95 border border-white/20 text-xs font-semibold text-white flex items-center gap-2 shadow-2xl"
-              >
-                <span className="w-2 h-2 rounded-full bg-emerald-400" />
-                <span>{toastMsg}</span>
-              </motion.div>
-            )}
-          </AnimatePresence>
+          {/* Toast Notification */}
+          {toastMsg && (
+            <div className="fixed bottom-5 right-5 z-50 px-4 py-2.5 rounded-full bg-[#0B0F15]/95 border border-white/20 text-xs font-semibold text-white flex items-center gap-2 shadow-2xl">
+              <span className="w-2 h-2 rounded-full bg-emerald-400" />
+              <span>{toastMsg}</span>
+            </div>
+          )}
         </div>
       );
     }
