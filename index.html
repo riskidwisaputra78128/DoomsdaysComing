@@ -627,6 +627,10 @@
         this.isMuted = false;
         this.volume = 0.75;
         this.loopDuration = 60.0;
+        this.loopStart = 0;
+        this.loopEnd = 60;
+        this.loopBoundsReady = false;
+        this.loopCheckTimer = null;
         this.onStateCallback = null;
       }
 
@@ -640,40 +644,56 @@
         audio.volume = this.volume;
 
         const applyLoopBounds = () => {
-          const hasFullTrack = !isNaN(audio.duration) && audio.duration > LOOP_END_SEC;
-          const startOffset = hasFullTrack ? LOOP_START_SEC : 0;
-          const endOffset = hasFullTrack ? LOOP_END_SEC : audio.duration || 60;
-          this.loopDuration = Math.max(1, endOffset - startOffset);
+          if (!Number.isFinite(audio.duration)) return;
 
-          if (hasFullTrack && (audio.currentTime < startOffset || audio.currentTime >= endOffset)) {
-            audio.currentTime = startOffset;
+          const hasFullTrack = audio.duration >= LOOP_END_SEC;
+          this.loopStart = hasFullTrack ? LOOP_START_SEC : 0;
+          this.loopEnd = hasFullTrack ? LOOP_END_SEC : audio.duration;
+          this.loopDuration = Math.max(1, this.loopEnd - this.loopStart);
+          this.loopBoundsReady = true;
+
+          if (audio.currentTime < this.loopStart || audio.currentTime >= this.loopEnd) {
+            audio.currentTime = this.loopStart;
           }
+        };
 
-          audio.ontimeupdate = () => {
-            if (audio.currentTime >= endOffset - 0.08) {
-              audio.currentTime = startOffset;
-              if (this.isPlaying) {
-                audio.play().catch(() => {});
-              }
-            }
-          };
+        const enforceLoopBounds = () => {
+          if (!this.isPlaying || !this.loopBoundsReady || !Number.isFinite(audio.currentTime)) return;
 
-          audio.onended = () => {
-            audio.currentTime = startOffset;
-            if (this.isPlaying) {
-              audio.play().catch(() => {});
-            }
-          };
+          if (audio.currentTime >= this.loopEnd) {
+            const elapsed = (audio.currentTime - this.loopStart) % this.loopDuration;
+            audio.currentTime = this.loopStart + elapsed;
+          } else if (audio.currentTime < this.loopStart) {
+            audio.currentTime = this.loopStart;
+          }
+        };
+
+        const stopLoopMonitor = () => {
+          if (this.loopCheckTimer !== null) {
+            clearInterval(this.loopCheckTimer);
+            this.loopCheckTimer = null;
+          }
         };
 
         audio.addEventListener('loadedmetadata', applyLoopBounds);
+        audio.addEventListener('durationchange', applyLoopBounds);
+        audio.addEventListener('timeupdate', enforceLoopBounds);
         audio.addEventListener('play', () => {
           this.isPlaying = true;
+          if (this.loopCheckTimer === null) {
+            this.loopCheckTimer = setInterval(enforceLoopBounds, 40);
+          }
           if (this.onStateCallback) this.onStateCallback(true);
         });
         audio.addEventListener('pause', () => {
           this.isPlaying = false;
+          stopLoopMonitor();
           if (this.onStateCallback) this.onStateCallback(false);
+        });
+        audio.addEventListener('ended', () => {
+          if (!this.isPlaying) return;
+          audio.currentTime = this.loopStart;
+          audio.play().catch(() => {});
         });
 
         this.audio = audio;
@@ -684,9 +704,18 @@
         try {
           this.audio.muted = this.isMuted;
           this.audio.volume = this.isMuted ? 0 : this.volume;
-          const hasFullTrack = !isNaN(this.audio.duration) && this.audio.duration > LOOP_END_SEC;
-          if (hasFullTrack && (this.audio.currentTime < LOOP_START_SEC || this.audio.currentTime >= LOOP_END_SEC)) {
+          if (Number.isFinite(this.audio.duration)) {
+            const hasFullTrack = this.audio.duration >= LOOP_END_SEC;
+            this.loopStart = hasFullTrack ? LOOP_START_SEC : 0;
+            this.loopEnd = hasFullTrack ? LOOP_END_SEC : this.audio.duration;
+            this.loopDuration = Math.max(1, this.loopEnd - this.loopStart);
+            this.loopBoundsReady = true;
+          } else {
+            // Queue the seek so playback starts at 01:40 once metadata is ready.
             this.audio.currentTime = LOOP_START_SEC;
+          }
+          if (this.loopBoundsReady && (this.audio.currentTime < this.loopStart || this.audio.currentTime >= this.loopEnd)) {
+            this.audio.currentTime = this.loopStart;
           }
           await this.audio.play();
           this.isPlaying = true;
@@ -721,15 +750,15 @@
 
       getLoopElapsedSeconds() {
         if (!this.audio || !this.isPlaying) return 0;
-        const start =
-          !isNaN(this.audio.duration) && this.audio.duration > LOOP_END_SEC
-            ? LOOP_START_SEC
-            : 0;
-        return Math.max(0, (this.audio.currentTime - start) % this.loopDuration);
+        return Math.max(0, (this.audio.currentTime - this.loopStart) % this.loopDuration);
       }
 
       destroy() {
         if (this.audio) {
+          if (this.loopCheckTimer !== null) {
+            clearInterval(this.loopCheckTimer);
+            this.loopCheckTimer = null;
+          }
           this.audio.pause();
           this.audio.src = '';
         }
@@ -761,8 +790,27 @@
           }
           exit={{ opacity: 0, scale: 1.5 }}
           transition={{ duration: 0.65, ease: [0.22, 1, 0.36, 1] }}
-          className="gpu-60fps fixed inset-0 z-50 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#070B11]"
+          className="gpu-60fps fixed inset-0 z-50 flex flex-col items-center justify-center p-6 overflow-hidden bg-[#020706]"
         >
+          <motion.img
+            aria-hidden="true"
+            src="https://lumiere-a.akamaihd.net/v1/images/g_disneymovies_avengers_doomsday_12_917b0588.jpeg?region=0%2C0%2C1300%2C730"
+            alt=""
+            initial={{ opacity: 0, scale: 1.04 }}
+            animate={{ opacity: [0.18, 0.28, 0.18], scale: [1, 1.035, 1] }}
+            transition={{ duration: 12, repeat: Infinity, ease: 'easeInOut' }}
+            className="absolute inset-0 w-full h-full object-cover object-center pointer-events-none"
+          />
+          <div aria-hidden="true" className="absolute inset-0 bg-gradient-to-b from-[#020706]/70 via-[#020706]/85 to-[#020706]/95 pointer-events-none" />
+          <motion.img
+            src="https://lumiere-a.akamaihd.net/v1/images/image_2aea2259.png"
+            alt="Logo Avengers: Doomsday"
+            initial={{ opacity: 0, y: -8 }}
+            animate={{ opacity: 0.95, y: [0, -4, 0] }}
+            transition={{ opacity: { duration: 0.6 }, y: { duration: 5, repeat: Infinity, ease: 'easeInOut' } }}
+            className="absolute top-4 right-4 sm:top-7 sm:right-8 z-10 w-32 sm:w-52 h-auto object-contain drop-shadow-[0_0_24px_rgba(16,185,129,0.55)] pointer-events-none"
+          />
+
           {/* Ambient Emerald Aura Glow */}
           <motion.div
             animate={
@@ -799,7 +847,7 @@
                 : { y: 0, opacity: 1, scale: 1 }
             }
             transition={{ duration: 0.55, ease: [0.22, 1, 0.36, 1] }}
-            className="gpu-60fps relative z-10 w-full max-w-xl rounded-[32px] bg-white/[0.06] backdrop-blur-2xl border border-white/15 p-8 sm:p-12 text-center shadow-[0_32px_90px_-15px_rgba(0,0,0,0.85)]"
+            className="gpu-60fps relative z-10 w-full max-w-xl rounded-[32px] bg-[#07110F]/80 backdrop-blur-2xl border border-emerald-300/25 p-8 sm:p-12 text-center shadow-[0_32px_90px_-15px_rgba(0,0,0,0.85)]"
           >
             {/* Event Title Badge */}
             <motion.div
@@ -830,9 +878,9 @@
                 />
                 <defs>
                   <linearGradient id="splashRingGrad" x1="0%" y1="0%" x2="100%" y2="100%">
-                    <stop offset="0%" stopColor="#10B981" />
-                    <stop offset="50%" stopColor="#38BDF8" />
-                    <stop offset="100%" stopColor="#F59E0B" />
+                    <stop offset="0%" stopColor="#A7F3D0" />
+                    <stop offset="50%" stopColor="#10B981" />
+                    <stop offset="100%" stopColor="#64748B" />
                   </linearGradient>
                 </defs>
               </motion.svg>
@@ -859,7 +907,7 @@
                 animate={{ scale: 1, opacity: 1 }}
                 transition={{ type: 'spring', stiffness: 220, damping: 18, delay: 0.1 }}
                 whileHover={{ scale: 1.07 }}
-                className="gpu-60fps relative w-24 h-24 rounded-full bg-gradient-to-br from-[#0F292E] via-[#0B1622] to-[#111927] border-2 border-emerald-400/60 shadow-[0_0_40px_rgba(16,185,129,0.45)] flex flex-col items-center justify-center"
+                className="gpu-60fps relative w-24 h-24 rounded-full bg-gradient-to-br from-[#12352D] via-[#08120F] to-[#111927] border-2 border-emerald-300/70 shadow-[0_0_48px_rgba(16,185,129,0.6)] flex flex-col items-center justify-center"
               >
                 <span className="font-extrabold text-2xl tracking-tighter text-white leading-none">
                   TBR
@@ -1568,8 +1616,9 @@
             )}
 
             {/* Doomsday Briefing Tab */}
+            <AnimatePresence mode="wait" initial={false}>
             {activeTab === 'briefing' && (
-              <section className="relative isolate overflow-hidden rounded-[26px] border border-emerald-400/30 bg-[#07120F]/90 p-5 sm:p-8 lg:p-10 shadow-[0_25px_80px_-25px_rgba(16,185,129,0.35)]">
+              <motion.section key="page-briefing" initial={{ opacity: 0, y: 16, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.99 }} transition={{ duration: 0.32, ease: 'easeInOut' }} className="relative isolate overflow-hidden rounded-[26px] border border-emerald-400/30 bg-[#07120F]/90 p-5 sm:p-8 lg:p-10 shadow-[0_25px_80px_-25px_rgba(16,185,129,0.35)]">
                 <motion.div
                   aria-hidden="true"
                   className="absolute -top-24 -right-20 -z-10 w-80 h-80 rounded-full bg-emerald-400/25 blur-[90px] pointer-events-none"
@@ -1679,12 +1728,12 @@
                     <button type="button" onClick={() => setActiveTab('watchlist')} className="shrink-0 rounded-full bg-emerald-300 px-5 py-2.5 text-xs font-bold text-slate-950 hover:bg-emerald-200 transition-colors cursor-pointer">Jelajahi Daftar Tonton →</button>
                   </div>
                 </motion.div>
-              </section>
+              </motion.section>
             )}
 
             {/* Watchlist Tab */}
             {activeTab === 'watchlist' && (
-              <main>
+              <motion.main key="page-watchlist" initial={{ opacity: 0, y: 16, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.99 }} transition={{ duration: 0.32, ease: 'easeInOut' }}>
                 <section className="grid grid-cols-1 lg:grid-cols-12 gap-5 mb-6">
                   <motion.div
                     whileHover={{ y: -4, scale: 1.01 }}
@@ -1840,12 +1889,12 @@
                     </motion.div>
                   )}
                 </section>
-              </main>
+              </motion.main>
             )}
 
             {/* Factions & Cast Portraits Tab */}
             {activeTab === 'factions' && (
-              <section>
+              <motion.section key="page-factions" initial={{ opacity: 0, y: 16, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.99 }} transition={{ duration: 0.32, ease: 'easeInOut' }}>
                 <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div>
                     <span className="font-mono text-xs uppercase tracking-widest text-emerald-400">
@@ -1992,12 +2041,12 @@
                     </motion.article>
                   ))}
                 </div>
-              </section>
+              </motion.section>
             )}
 
             {/* Post-Credits Tab */}
             {activeTab === 'postcredits' && (
-              <section>
+              <motion.section key="page-postcredits" initial={{ opacity: 0, y: 16, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.99 }} transition={{ duration: 0.32, ease: 'easeInOut' }}>
                 <div className="mb-6 flex flex-col md:flex-row md:items-end justify-between gap-4">
                   <div>
                     <span className="font-mono text-xs uppercase tracking-widest text-amber-400">
@@ -2014,9 +2063,13 @@
 
                 <div className="space-y-3.5">
                   {POSTCREDITS_TIMELINE.map((pc, i) => (
-                    <details
+                    <motion.details
                       key={pc.headline}
                       open={i === 0}
+                      initial={{ opacity: 0, y: 10 }}
+                      animate={{ opacity: 1, y: 0 }}
+                      whileHover={{ y: -2, borderColor: 'rgba(251, 191, 36, 0.45)' }}
+                      transition={{ delay: i * 0.06, duration: 0.28 }}
                       className="group rounded-[20px] bg-white/[0.07] hover:bg-white/[0.11] border border-white/15 transition-colors overflow-hidden"
                     >
                       <summary className="list-none cursor-pointer p-5 flex items-center justify-between gap-4">
@@ -2061,15 +2114,15 @@
                           </div>
                         )}
                       </div>
-                    </details>
+                    </motion.details>
                   ))}
                 </div>
-              </section>
+              </motion.section>
             )}
 
             {/* Lore Quiz Tab */}
             {activeTab === 'quiz' && (
-              <section>
+              <motion.section key="page-quiz" initial={{ opacity: 0, y: 16, scale: 0.99 }} animate={{ opacity: 1, y: 0, scale: 1 }} exit={{ opacity: 0, y: -10, scale: 0.99 }} transition={{ duration: 0.32, ease: 'easeInOut' }}>
                 <div className="max-w-3xl mx-auto rounded-[24px] bg-white/[0.07] border border-white/15 overflow-hidden shadow-xl">
                   <div className="px-6 py-5 bg-[#0B0F15]/85 border-b border-white/10 flex items-center justify-between">
                     <div>
@@ -2147,9 +2200,12 @@
                             }
 
                             return (
-                              <button
+                              <motion.button
                                 key={opt}
                                 disabled={answered}
+                                whileHover={answered ? undefined : { y: -2, scale: 1.01 }}
+                                whileTap={answered ? undefined : { scale: 0.985 }}
+                                layout
                                 onClick={() => {
                                   setQuizSelected(idx);
                                   if (idx === QUIZ_DATA[quizIndex].correct) {
@@ -2162,7 +2218,7 @@
                                   {String.fromCharCode(65 + idx)}
                                 </span>
                                 <span>{opt}</span>
-                              </button>
+                              </motion.button>
                             );
                           })}
                         </div>
@@ -2194,8 +2250,9 @@
                     )}
                   </div>
                 </div>
-              </section>
+              </motion.section>
             )}
+            </AnimatePresence>
 
             {/* Footer */}
             <footer className="mt-10 pt-5 border-t border-white/10 flex flex-col sm:flex-row items-center justify-between gap-2 text-xs text-slate-400">
